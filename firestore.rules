@@ -6,12 +6,11 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // ⚠️ لازم يطابق نفس القيمة الموجودة في VITE_ADMIN_EMAIL بملف .env بالضبط (أحرف صغيرة).
-    // إذا تغيّر إيميل الأدمن يوماً، لازم تحدّث القيمة هنا وتعيد نشر القواعد.
+    // ⚠️ القائمة لازم تطابق VITE_ADMIN_EMAIL بملف .env (أحرف صغيرة). إذا تغيّر إيميل الأدمن يوماً، حدّثيها هنا وأعيدي نشر القواعد.
     function isAdmin() {
       return isSignedIn()
         && request.auth.token.email != null
-        && request.auth.token.email.lower() == "halradhi97@gmail.com";
+        && request.auth.token.email.lower() in ["alaqila.store@gmail.com", "halradhi97@gmail.com"];
     }
 
     // ── المنتجات ──

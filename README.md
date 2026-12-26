@@ -24,7 +24,9 @@ cp .env.example .env
 | `VITE_FIREBASE_APP_ID` | نفس المكان |
 | `VITE_BENEFIT_IBAN` | رقم الـ IBAN الحقيقي لحسابك البنكي (أو اضبطه من لوحة الأدمن) |
 | `VITE_WHATSAPP_NUMBER` | رقم الواتساب بدون + (مثال: 97337573375) (أو اضبطه من لوحة الأدمن) |
-| `VITE_ADMIN_EMAIL` | إيميل حساب الأدمن — لازم يطابق نفس القيمة بـ `firestore.rules` و`storage.rules` بالضبط |
+| `VITE_ADMIN_EMAIL` | إيميل (أو أكثر مفصولين بفاصلة) حساب الأدمن — لازم يطابق قائمة `isAdmin()` بـ `firestore.rules` و`storage.rules` بالضبط |
+| `VITE_EMAILJS_SERVICE_ID` / `VITE_EMAILJS_PUBLIC_KEY` / `VITE_EMAILJS_ADMIN_TEMPLATE_ID` | EmailJS (لازم من نفس حساب EmailJS) — إشعارات الأدمن وإيميلات العملاء |
+| `VITE_NOTIFY_EMAIL` | (اختياري) إيميل استلام تنبيهات الطلبات، وإلا يُستخدم أول إيميل أدمن |
 
 > ⚠️ **لا تحطي قيم حقيقية بملف `.env.example`** — هذا الملف يرفع لـ GitHub والمستودع عام. القيم الحقيقية تنحط بـ `.env` بس (محمي بـ `.gitignore`، ما يرفع أبداً).
 
@@ -73,7 +75,7 @@ firebase deploy --only firestore:rules,storage:rules
 
 - المفاتيح الحساسة (Firebase config) بـ `.env` بس، ما تُكشف بالكود المرفوع
 - Firestore Security Rules مضبوطة بدقة لكل مجموعة بيانات (`firestore.rules`) — راجعيها قبل أي تعديل على صلاحيات الوصول
-- إيميل الأدمن `isAdmin()` بـ `firestore.rules` و`storage.rules` **لازم يطابق `VITE_ADMIN_EMAIL` بالضبط** — لو غيّرتي الإيميل يوماً، لازم تحدّثين الثلاثة مكان وتعيدين نشر القواعد
+- إيميل الأدمن `isAdmin()` بـ `firestore.rules` و`storage.rules` **لازم يطابق `VITE_ADMIN_EMAIL` بالضبط** — لو غيّرتي الإيميل يوماً، لازم تحدّثين الثلاثة مكان وتعيدين نشر القواعد (`firebase deploy --only firestore`)
 - أرقام الطلبات تُولَّد بـ `crypto.getRandomValues` (غير قابلة للتخمين) — تتبع الطلب يعتمد عليها
 - CSP وHeaders أمنية ثانية مضبوطة بـ `vercel.json` (مو `firebase.json` — الموقع مستضاف على Vercel)
 

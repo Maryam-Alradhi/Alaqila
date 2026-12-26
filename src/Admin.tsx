@@ -2,7 +2,6 @@ import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { collection, deleteDoc, doc, query, orderBy, onSnapshot, writeBatch, increment, getDoc, serverTimestamp } from "firebase/firestore";
 import { signOut } from "firebase/auth";
-import emailjs from "@emailjs/browser";
 import { db, auth } from "./firebase";
 import { useToast } from "./Toast";
 import { awardLoyaltyBalance } from "./LoyaltyService";
@@ -10,7 +9,8 @@ import ManageProducts from "./ManageProducts";
 import CustomizationManager from "./CustomizationManager";
 import NotificationSettings from "./NotificationSettings";
 import ReceiptViewer from "./ReceiptViewer";
-import { waLink } from "./emailTemplates";
+import { waLink, buildStatusEmailHtml } from "./emailTemplates";
+import { sendEmail } from "./notify";
 import StoreSettings from "./StoreSettings";
 import Customers from "./Customers";
 import Notifications from "./Notifications";
@@ -27,7 +27,7 @@ import statisticsIcon from "./assets/icons/statistics.png";
 import reviewsIcon from "./assets/icons/quality.png";
 import returnsIcon from "./assets/icons/customer-service.png";
 import settingIcon from "./assets/icons/setting.png";
-import telegramSettingIcon from "./assets/icons/telegram-setting.png";
+import orderAlertsIcon from "./assets/icons/telegram-setting.png";
 import whatsappIcon from "./assets/icons/whatsapp.png";
 // ── أيقونات حالة الطلب ──
 import pendingIcon from "./assets/icons/pending.png";
@@ -37,7 +37,7 @@ import deliveredIcon from "./assets/icons/delivered.png";
 import collectedIcon from "./assets/icons/collected.png";
 import rejectedIcon from "./assets/icons/rejected.png";
 
-type Tab = "orders"|"products"|"customization"|"customers"|"stats"|"notifications"|"ntfy"|"store"|"reviews"|"returns";
+type Tab = "orders"|"products"|"customization"|"customers"|"stats"|"notifications"|"orderAlerts"|"store"|"reviews"|"returns";
 type OrderStatus = "pending"|"confirmed"|"on_the_way"|"delivered"|"collected"|"rejected";
 
 const deliverySteps = ["pending","confirmed","on_the_way","delivered"];
@@ -71,26 +71,16 @@ const paymentStatusLabels: Record<string,string> = {
 // ✅ إشعار بريدي للعميل عند تغيّر حالة الطلب — بس للحالات الثلاث المهمة، عشان نوفر حصة EmailJS المجانية
 // يعمل فقط لو ضُبطت مفاتيح EmailJS بملف .env، وإلا يتجاهل الإرسال بصمت بدون ما يوقف تحديث الطلب
 async function sendOrderStatusEmail(order: any, status: OrderStatus) {
-  const serviceId  = import.meta.env.VITE_EMAILJS_SERVICE_ID as string | undefined;
-  const templateId = import.meta.env.VITE_EMAILJS_TEMPLATE_ID as string | undefined;
-  const publicKey  = import.meta.env.VITE_EMAILJS_PUBLIC_KEY as string | undefined;
-  if (!serviceId || !templateId || !publicKey) return;
   if (!["confirmed","on_the_way","rejected"].includes(status)) return;
   const email = order?.customer?.email;
   if (!email) return;
-  try {
-    await emailjs.send(serviceId, templateId, {
-      to_email: email,
-      customer_name: order.customer?.name || "عميلنا",
-      order_number: order.orderNumber,
-      status_label: statusLabels[status] || status,
-      payment_status_label: paymentStatusLabels[order.paymentMethod] || "—",
-      total: Number(order.total || 0).toFixed(3),
-    }, { publicKey });
-  } catch (err) {
-    // ✅ فشل إرسال الإيميل ما يوقف تحديث حالة الطلب — العملية الأساسية أهم، بس نسجّل السبب بالكونسول للتشخيص
-    console.error("EmailJS send failed:", err);
-  }
+  const statusLabel = statusLabels[status] || status;
+  const paymentLabel = paymentStatusLabels[order.paymentMethod] || "—";
+  const text = `مرحباً ${order.customer?.name || "عميلنا"}، حالة طلبك رقم ${order.orderNumber}: ${statusLabel}. الإجمالي: ${Number(order.total || 0).toFixed(3)} BD.`;
+  // sendEmail ما يرمي خطأ أبداً — فشل الإيميل ما يوقف تحديث حالة الطلب
+  await sendEmail(email, `${statusLabel} — طلبك رقم ${order.orderNumber}`, text, buildStatusEmailHtml({
+    orderNumber: order.orderNumber, customerName: order.customer?.name, statusLabel, paymentLabel, total: Number(order.total || 0), status,
+  }));
 }
 const statusColors: Record<string,string> = {
   pending:"#f59e0b", confirmed:"#22c55e", on_the_way:"#3b82f6",
@@ -107,7 +97,7 @@ const navItems: { key: Tab; icon: string; label: string; group?: string }[] = [
   { key:"notifications", icon:notificationsIcon,   label:"الإشعارات",       group:"main" },
   { key:"stats",         icon:statisticsIcon,      label:"الإحصائيات",      group:"main" },
   { key:"store",         icon:settingIcon,         label:"إعدادات المتجر",  group:"settings" },
-  { key:"ntfy",          icon:telegramSettingIcon, label:"إشعارات الطلبات",group:"settings" },
+  { key:"orderAlerts",   icon:orderAlertsIcon, label:"إشعارات الطلبات",group:"settings" },
 ];
 
 export default function Admin() {
@@ -398,7 +388,7 @@ export default function Admin() {
           {tab==="reviews"       && <div className="animate-fadeIn"><ReviewsManager /></div>}
           {tab==="returns"       && <div className="animate-fadeIn"><ReturnRequestsManager /></div>}
           {tab==="notifications" && <div className="animate-fadeIn"><Notifications /></div>}
-          {tab==="ntfy"          && <div className="animate-fadeIn"><NotificationSettings /></div>}
+          {tab==="orderAlerts"   && <div className="animate-fadeIn"><NotificationSettings /></div>}
           {tab==="store"         && <div className="animate-fadeIn"><StoreSettings /></div>}
 
           {/* ── Orders ── */}

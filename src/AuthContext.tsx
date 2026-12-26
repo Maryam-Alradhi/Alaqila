@@ -8,7 +8,7 @@ import {
 import { doc, getDoc, setDoc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "./firebase";
 
-const ADMIN_EMAIL = import.meta.env.VITE_ADMIN_EMAIL as string;
+import { isAdminEmail } from "./adminEmails";
 
 interface UserProfile {
   uid: string;
@@ -128,7 +128,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (snap.exists()) setProfile(snap.data() as UserProfile);
   };
 
-  const isAdmin = !!user && user.email?.toLowerCase() === ADMIN_EMAIL?.toLowerCase();
+  const isAdmin = !!user && isAdminEmail(user.email);
 
   return (
     <AuthContext.Provider value={{ user, profile, isAdmin, loading, login, loginWithGoogle, register, logout, updateUserProfile, refreshProfile }}>

@@ -1,4 +1,5 @@
 import emailjs from "@emailjs/browser";
+import { PRIMARY_ADMIN_EMAIL } from "./adminEmails";
 import { SITE_URL, wrapTextEmailHtml, buildOrderEmailHtml } from "./emailTemplates";
 
 export { SITE_URL, buildOrderEmailHtml };
@@ -9,7 +10,7 @@ const serviceId  = import.meta.env.VITE_EMAILJS_SERVICE_ID as string | undefined
 const publicKey  = import.meta.env.VITE_EMAILJS_PUBLIC_KEY as string | undefined;
 const templateId = import.meta.env.VITE_EMAILJS_ADMIN_TEMPLATE_ID as string | undefined;
 // إيميل استلام التنبيهات منفصل عن إيميل دخول الأدمن: لو VITE_NOTIFY_EMAIL غير موجود نستخدم إيميل الأدمن
-const adminEmail = ((import.meta.env.VITE_NOTIFY_EMAIL as string | undefined) || (import.meta.env.VITE_ADMIN_EMAIL as string | undefined));
+const adminEmail = ((import.meta.env.VITE_NOTIFY_EMAIL as string | undefined) || PRIMARY_ADMIN_EMAIL);
 
 export const adminAlertsConfigured = !!(serviceId && publicKey && templateId && adminEmail);
 export const adminAlertsEmail = adminEmail || "";

@@ -103,3 +103,27 @@ export function buildOrderEmailHtml(orderNumber: string, o: any): string {
     </div>`;
   return shell("طلب جديد بانتظار المراجعة", body);
 }
+
+/** إيميل تحديث حالة الطلب للعميل (تم التأكيد / في الطريق / مرفوض) بنفس التصميم */
+export function buildStatusEmailHtml(o: { orderNumber: string; customerName: string; statusLabel: string; paymentLabel: string; total: number; status: string }): string {
+  const rejected = o.status === "rejected";
+  const badge = rejected ? { bg: "#fde8e8", fg: "#b42318" } : { bg: "#e5f7ea", fg: "#16793a" };
+  const note = rejected
+    ? "نعتذر منك، تعذّر تنفيذ هذا الطلب. إذا كان لديك أي استفسار فنحن بخدمتك عبر واتساب."
+    : o.status === "on_the_way" ? "طلبك الآن في الطريق إليك، وسيصلك قريباً بإذن الله."
+    : "شكراً لثقتك بنا. بدأنا بتجهيز طلبك وسنوافيك بكل جديد.";
+  const body = `
+    <div style="font-size:16px;font-weight:700;">مرحباً ${esc(o.customerName || "عميلنا")} 👋</div>
+    <div style="text-align:center;margin:18px 0;">
+      <div style="font-size:13px;color:#8a8167;">رقم طلبك</div>
+      <div style="font-size:22px;font-weight:800;color:${GOLD};font-family:monospace;direction:ltr;">#${esc(o.orderNumber)}</div>
+      <div style="display:inline-block;margin-top:10px;background:${badge.bg};color:${badge.fg};font-size:15px;font-weight:800;padding:8px 20px;border-radius:20px;">${esc(o.statusLabel)}</div>
+    </div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #eee7d3;border-bottom:1px solid #eee7d3;margin-bottom:14px;">
+      <tr><td style="padding:9px 0;color:#8a8167;font-size:13px;">💳 حالة الدفع</td><td style="padding:9px 0;font-weight:600;font-size:14px;">${esc(o.paymentLabel)}</td></tr>
+      <tr><td style="padding:9px 0;color:#8a8167;font-size:13px;">💰 الإجمالي</td><td style="padding:9px 0;font-weight:800;font-size:16px;color:${GOLD};">${Number(o.total || 0).toFixed(3)} BD</td></tr>
+    </table>
+    <div style="color:#444;">${note}</div>
+    <div style="text-align:center;margin-top:20px;">${button(`${SITE_URL}/track/${encodeURIComponent(o.orderNumber)}`, "📍 تتبع طلبك", GOLD)}</div>`;
+  return shell("تحديث حالة طلبك", body);
+}

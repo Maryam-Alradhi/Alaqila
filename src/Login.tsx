@@ -14,6 +14,7 @@ import appleIcon from "./assets/icons/apple.png";
 import encryptedIcon from "./assets/icons/encrypted.png";
 import dataProtectedIcon from "./assets/icons/data-protected.png";
 import keyIcon from "./assets/icons/key.png";
+import { isAdminEmail } from "./adminEmails";
 
 type Mode = "landing" | "login" | "register";
 
@@ -37,8 +38,7 @@ export default function Login() {
   }, [location.pathname]);
 
   const goAfterLogin = (loggedInEmail: string) => {
-    const adminEmail = import.meta.env.VITE_ADMIN_EMAIL as string;
-    if (adminEmail && loggedInEmail.toLowerCase() === adminEmail.toLowerCase()) navigate("/manage-store-aqeela");
+    if (isAdminEmail(loggedInEmail)) navigate("/manage-store-aqeela");
     else navigate("/shop");
   };
 
