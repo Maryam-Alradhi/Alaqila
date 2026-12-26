@@ -7,6 +7,7 @@ import { useToast } from "./Toast";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 import AuthGateModal from "./AuthGateModal";
+import { notifyAdmin, buildOrderMessage, buildOrderEmailHtml, compressImageToDataUrl } from "./notify";
 import fastDeliveryIcon from "./assets/icons/fast-delivery.png";
 import qualityIcon from "./assets/icons/quality.png";
 import customerServiceIcon from "./assets/icons/customer-service.png";
@@ -23,48 +24,6 @@ function checkRateLimit(): boolean {
 function generateOrderNumber(): string {
   const arr = new Uint8Array(6); crypto.getRandomValues(arr);
   return `AQ-${Array.from(arr).map(b=>b.toString(16).padStart(2,"0")).join("").toUpperCase()}`;
-}
-
-// ✅ إشعار فوري عبر ntfy — يُرسل مباشرة من المتصفح وقت تأكيد الطلب (بدون Cloud Function)
-// اسم القناة مو سري بنفس درجة توكن بوت، فإرساله من المتصفح مباشرة آمن بما يكفي
-async function sendNtfyNotification(topic: string, orderNumber: string, orderData: any, receiptFile: File | null) {
-  if (!topic) return;
-  try {
-    const items: any[] = Array.isArray(orderData.items) ? orderData.items : [];
-    const itemsList = items.map(item => {
-      const price = Number(item.price || 0), qty = Number(item.quantity || 0);
-      const custLines = Array.isArray(item.customization) && item.customization.length
-        ? "\n" + item.customization.map((c: any) => `   🎨 ${c.label}: ${c.value}`).join("\n")
-        : "";
-      const variant = item.selectedSize || item.selectedNecklaceType;
-      return `• ${item.name || ""}${variant ? ` (${variant})` : ""} × ${qty} — ${(price * qty).toFixed(3)} BD${custLines}`;
-    }).join("\n");
-
-    const isDelivery = orderData.deliveryType === "delivery";
-    const delivLine = isDelivery
-      ? `📍 العنوان: ${orderData.customer?.address || ""}\n🚗 توصيل: ${Number(orderData.deliveryFee || 0)} BD`
-      : `🤝 الاستلام: شخصي`;
-    const paymentLabel = orderData.paymentMethod === "cod" ? "كاش عند الاستلام" : orderData.paymentMethod === "benefit" ? "Benefit" : "رصيد";
-    const codLine = orderData.paymentMethod === "cod" ? "\n⚠️ لم يتم الدفع بعد — يُدفع كاش عند الاستلام" : "";
-
-    const message = `👤 الاسم: ${orderData.customer?.name || ""}\n📞 الهاتف: ${orderData.customer?.phone || ""}\n${delivLine}\n💳 الدفع: ${paymentLabel}${codLine}\n\n📦 المنتجات:\n${itemsList}\n\n💰 الإجمالي: ${Number(orderData.total || 0).toFixed(3)} BD`;
-
-    await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}`, {
-      method: "POST",
-      headers: { "Title": `New Order - ${orderNumber}`, "Priority": "high", "Tags": "shopping_bags" },
-      body: message,
-    });
-
-    if (receiptFile) {
-      await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}`, {
-        method: "PUT",
-        headers: { "Filename": "receipt.jpg", "Title": `Receipt - ${orderNumber}` },
-        body: receiptFile,
-      });
-    }
-  } catch {
-    // ✅ فشل الإشعار ما يوقف الطلب — الطلب نفسه محفوظ بقاعدة البيانات على أي حال
-  }
 }
 
 const steps = [
@@ -92,7 +51,6 @@ export default function Checkout() {
   const [delivery,    setDelivery]    = useState<"delivery"|"pickup"|null>(null);           // ← null = لم يختر بعد
   const [useBalance,  setUseBalance]  = useState(false);
   const [storeSettings, setStoreSettings] = useState<any>({ deliveryFee:"2", loyaltyPercent:"5", loyaltyEnabled:true });
-  const [ntfyTopic, setNtfyTopic] = useState("");
   const [successInfo, setSuccessInfo] = useState<{ orderNumber: string } | null>(null);
 
   // إيصال الدفع
@@ -104,7 +62,6 @@ export default function Checkout() {
 
   useEffect(() => {
     getDoc(doc(db,"settings","store")).then(snap => { if (snap.exists()) setStoreSettings(snap.data()); }).catch(()=>{});
-    getDoc(doc(db,"settings","ntfy")).then(snap => { if (snap.exists()) setNtfyTopic(snap.data().topic || ""); }).catch(()=>{});
   }, []);
 
   const DELIVERY_FEE   = Number(storeSettings.deliveryFee ?? 2);
@@ -209,8 +166,16 @@ export default function Checkout() {
       };
       await setDoc(doc(db,"orders",orderNumber), orderData);
 
+      // ✅ الإيصال يُحفظ بمجموعة منفصلة (orderReceipts) — الأدمن فقط يقرأها، عشان ما تنكشف صورة التحويل لأي أحد يعرف رقم الطلب
+      if (hasReceipt && receiptFile) {
+        try {
+          const image = await compressImageToDataUrl(receiptFile);
+          await setDoc(doc(db,"orderReceipts",orderNumber), { image, userId: user?.uid ?? null, createdAt: serverTimestamp() });
+        } catch (e) { console.error("receipt save failed:", e); }
+      }
+
       // ✅ خصم الكمية فوراً من كل منتج بالسلة — best-effort، ما يوقف الطلب لو فشل بند وحد
-      // وبعد الخصم، لو الكمية المتبقية وصلت 3 أو أقل، نرسل تنبيه ntfy للأدمن (نفس قناة إشعار الطلبات)
+      // وبعد الخصم، لو الكمية المتبقية وصلت 1 أو أقل، نرسل تنبيه بالإيميل للأدمن
       // (المنتجات المصنوعة حسب الطلب ما تخضع لمخزون، نتجاوزها هنا)
       for (const item of cart) {
         if (!item?.id || item.customizable) continue;
@@ -220,21 +185,20 @@ export default function Checkout() {
           try {
             const snap = await getDoc(ref);
             const remaining = Number(snap.data()?.quantity ?? -1);
-            if (ntfyTopic && remaining >= 0 && remaining <= 1) {
-              fetch(`https://ntfy.sh/${encodeURIComponent(ntfyTopic)}`, {
-                method: "POST",
-                headers: { "Title": "تنبيه مخزون منخفض", "Priority": "default", "Tags": "warning" },
-                body: remaining === 0
+            if (remaining >= 0 && remaining <= 1) {
+              notifyAdmin(
+                "تنبيه مخزون منخفض",
+                remaining === 0
                   ? `⚠️ "${item.name}" نفذ من المخزون بالكامل`
                   : `⚠️ "${item.name}" باقي منه ${remaining} فقط بالمخزون`,
-              });
+              );
             }
           } catch { /* التنبيه اختياري، ما يوقف الطلب */ }
         } catch { /* نكمل حتى لو فشل خصم منتج معيّن */ }
       }
 
-      // ✅ إشعار فوري مباشرة من المتصفح — نص الطلب + صورة الإيصال (إن وجدت)
-      sendNtfyNotification(ntfyTopic, orderNumber, orderData, hasReceipt ? receiptFile : null);
+      // ✅ إيميل للأدمن بتفاصيل الطلب (بدون await — فشله ما يوقف الطلب)
+      notifyAdmin(`طلب جديد ${orderNumber} — ${Number(total).toFixed(3)} BD`, buildOrderMessage(orderNumber, orderData), buildOrderEmailHtml(orderNumber, orderData));
 
       // خصم الرصيد — مسجلين فقط
       if (useBalance && balanceDiscount>0 && user) {

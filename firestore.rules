@@ -58,6 +58,18 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // ── إيصالات التحويل (Benefit) ──
+    // العميل المسجّل ينشئ إيصال طلبه مرة وحدة (صورة مضغوطة، حد 450KB)، والأدمن فقط يقرأه ويحذفه — ما أحد غيره يشوفه أبداً
+    match /orderReceipts/{id} {
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.image is string
+        && request.resource.data.image.matches("^data:image/.*")
+        && request.resource.data.image.size() < 450000;
+      allow get, list, delete: if isAdmin();
+      allow update: if false;
+    }
+
     // ── المستخدمون ──
     // - قراءة: صاحب الحساب فقط، أو الأدمن
     // - إنشاء أول مرة (تسجيل حساب جديد): صاحب الحساب فقط، وبس لنفس uid
@@ -83,13 +95,10 @@ service cloud.firestore {
     }
 
     // ── الإعدادات ──
-    // إعدادات تلجرام (توكن البوت) تصير للأدمن فقط — Cloud Function تقرأها من السيرفر بصلاحيات كاملة
-    // (Admin SDK يتجاوز هالقواعد أصلاً)، فالمتصفح ما يحتاج يقرأها إطلاقاً بعد الحين
-    // إعدادات ntfy (اسم الـ topic) مقروءة للكل بالتصميم — المتصفح يرسل الإشعار مباشرة وقت الطلب،
-    // وانكشاف اسم الـ topic خطره محدود جداً (مو مفتاح تحكم زي توكن بوت)
+    // إعدادات تلجرام و ntfy القديمة (قنوات إشعار سابقة) صارت للأدمن فقط — الإشعارات الآن بالإيميل (EmailJS)
     // باقي الإعدادات (رسوم التوصيل، IBAN، الواتساب...) تبقى مقروءة للكل — تحتاجها صفحة الدفع حتى للزوار
     match /settings/{id} {
-      allow read:  if id != "telegram" || isAdmin();
+      allow read:  if (id != "telegram" && id != "ntfy") || isAdmin();
       allow write: if isAdmin();
     }
 

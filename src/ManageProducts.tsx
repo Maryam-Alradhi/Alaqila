@@ -8,6 +8,8 @@ import { db } from "./firebase";
 import { useToast } from "./Toast";
 import { getActiveDiscount, getDiscountedPrice } from "./pricing";
 import { getCoverMedia } from "./media";
+import { sendEmail, genericEmailConfigured, SITE_URL } from "./notify";
+import { wrapTextEmailHtml } from "./emailTemplates";
 
 const CATEGORIES = [
   { value: "rings",    label: "💍 خواتم" },
@@ -110,29 +112,26 @@ export default function ManageProducts() {
 
   // ✅ يبلّغ كل العملاء المسجّلين "نبهيني لما يتوفر" لهذا المنتج، ثم يصفّي تسجيلاتهم (إشعار لمرة وحدة)
   const notifyBackInStock = async (productId: string, productName: string) => {
-    const serviceId  = import.meta.env.VITE_EMAILJS_SERVICE_ID as string | undefined;
-    const templateId = import.meta.env.VITE_EMAILJS_RESTOCK_TEMPLATE_ID as string | undefined;
-    const publicKey  = import.meta.env.VITE_EMAILJS_PUBLIC_KEY as string | undefined;
     try {
       const snap = await getDocs(collection(db, "stockAlerts"));
       const alerts = snap.docs
         .map(d => ({ id: d.id, ...d.data() } as any))
         .filter(a => a.productId === productId);
       if (alerts.length === 0) return;
-      if (serviceId && templateId && publicKey) {
-        const emailjs = await import("@emailjs/browser");
-        for (const alert of alerts) {
-          try {
-            await emailjs.default.send(serviceId, templateId, {
-              to_email: alert.email,
-              product_name: productName,
-              product_url: `https://alaqila-store.vercel.app/product/${productId}`,
-            }, { publicKey });
-          } catch { /* نكمل حتى لو فشل إيميل عميل معيّن */ }
-        }
+      // ✅ بدون القالب العام ما نقدر نرسل — نخلي التسجيلات كما هي (ما نحذفها) عشان ما تضيع على العملاء
+      if (!genericEmailConfigured) {
+        showToast(`${alerts.length} عميل ينتظر توفر "${productName}" — فعّلي قالب الإيميل العام عشان يوصلهم التنبيه`, "warning");
+        return;
       }
-      await Promise.all(alerts.map(a => deleteDoc(doc(db, "stockAlerts", a.id))));
-      showToast(`🔔 تم تنبيه ${alerts.length} عميل إن "${productName}" رجع متوفر`, "info");
+      const url = `${SITE_URL}/product/${productId}`;
+      let sent = 0;
+      for (const alert of alerts) {
+        const subject = `رجع متوفر: ${productName} — العقيلة`;
+        const text = `السلام عليكم،\n\nالمنتج اللي طلبتي تنبيه عنه رجع متوفر:\n${productName}\n\nالكمية محدودة، فيُفضّل تطلبينه بسرعة.\n\nمتجر العقيلة`;
+        const ok = await sendEmail(alert.email, subject, text, wrapTextEmailHtml("رجع متوفر 🔔", text, { href: url, label: "🛍️ اطلبيه الآن" }));
+        if (ok) { sent++; await deleteDoc(doc(db, "stockAlerts", alert.id)).catch(() => {}); }
+      }
+      if (sent > 0) showToast(`🔔 تم تنبيه ${sent} عميل إن "${productName}" رجع متوفر`, "info");
     } catch { /* تنبيه اختياري، ما يوقف حفظ المنتج */ }
   };
 

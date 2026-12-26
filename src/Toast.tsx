@@ -33,11 +33,14 @@ const colors: Record<ToastType, string> = {
   warning: "#f59e0b",
 };
 
+let toastSeq = 0;
+
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   const showToast = useCallback((message: string, type: ToastType = "info") => {
-    const id = Date.now();
+    // عدّاد تصاعدي بدل Date.now() — إشعاران بنفس الملّي ثانية كانوا يأخذون نفس المفتاح ويسببون تحذير React
+    const id = ++toastSeq;
     setToasts((prev) => [...prev, { id, message, type }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));

@@ -1,6 +1,6 @@
 import { initializeApp } from "firebase/app";
-import { getFirestore } from "firebase/firestore";
-import { getAuth } from "firebase/auth";
+import { getFirestore, connectFirestoreEmulator } from "firebase/firestore";
+import { getAuth, connectAuthEmulator } from "firebase/auth";
 import { getStorage } from "firebase/storage";
 import { initializeAppCheck, ReCaptchaV3Provider } from "firebase/app-check";
 
@@ -32,3 +32,10 @@ if (recaptchaSiteKey) {
 export const db      = getFirestore(app);
 export const auth    = getAuth(app);
 export const storage = getStorage(app);
+
+// ── وضع الاختبار المحلي: يوصّل الموقع بمحاكي Firebase (بيانات وهمية على جهازك فقط) بدل قاعدة البيانات الحقيقية ──
+// يشتغل بس لما تشغّلين `npm run dev:emulator` (ملف .env.emulator) — بالإنتاج هذا المتغير غير موجود فما يتفعّل أبداً
+if (import.meta.env.VITE_USE_EMULATOR === "true") {
+  connectFirestoreEmulator(db, "127.0.0.1", 8080);
+  connectAuthEmulator(auth, "http://127.0.0.1:9250", { disableWarnings: true });
+}

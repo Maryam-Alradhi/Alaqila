@@ -9,6 +9,8 @@ import { awardLoyaltyBalance } from "./LoyaltyService";
 import ManageProducts from "./ManageProducts";
 import CustomizationManager from "./CustomizationManager";
 import NotificationSettings from "./NotificationSettings";
+import ReceiptViewer from "./ReceiptViewer";
+import { waLink } from "./emailTemplates";
 import StoreSettings from "./StoreSettings";
 import Customers from "./Customers";
 import Notifications from "./Notifications";
@@ -478,11 +480,7 @@ export default function Admin() {
                         <a href={`tel:${customer.phone}`} style={{ color:"#3b82f6", textDecoration:"none" }}>📞 {customer.phone||"—"}</a>
                         {customer.address && <span style={{ color:"var(--text-dim)" }}>📍 {customer.address}</span>}
                         <span style={{ color:"var(--text-dim)" }}>💳 {order.paymentMethod==="benefit"?"بنفت":order.paymentMethod==="balance"?"رصيد":"كاش"}</span>
-                        {order.hasReceipt && (
-                          <span style={{ color:"#22c55e", fontSize:"12px", display:"flex", alignItems:"center", gap:"4px" }}>
-                            🧾 إيصال الدفع أُرسل بالإشعار ✅
-                          </span>
-                        )}
+                        {order.hasReceipt && <ReceiptViewer orderNumber={order.orderNumber || order.id} />}
                       </div>
 
                       <div style={{ padding:"10px 18px", borderTop:"1px solid var(--border)" }}>
@@ -548,7 +546,7 @@ export default function Admin() {
                         {(order.status==="confirmed" || order.status==="on_the_way") && (
                           <button onClick={()=>rejectOrder(order.id)} className="btn-3d" style={ab("#ef4444")}>❌ رفض</button>
                         )}
-                        <a href={`https://wa.me/${customer.phone}`} target="_blank" rel="noreferrer" className="btn-3d"
+                        <a href={waLink(customer.phone)} target="_blank" rel="noreferrer" className="btn-3d"
                           style={{...ab("#25D366"),textDecoration:"none",display:"inline-flex",alignItems:"center",gap:"5px"}}>
                           <img src={whatsappIcon} alt="" style={{ width:"12px", height:"12px", objectFit:"contain", filter:"invert(1)" }} /> واتساب
                         </a>

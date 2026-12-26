@@ -6,6 +6,12 @@
   "storage": {
     "rules": "storage.rules"
   },
+  "emulators": {
+    "auth": { "port": 9250, "host": "127.0.0.1" },
+    "firestore": { "port": 8080, "host": "127.0.0.1" },
+    "ui": { "enabled": false },
+    "singleProjectMode": true
+  },
   "hosting": {
     "public": "dist",
     "ignore": [
@@ -41,7 +47,7 @@
           },
           {
             "key": "Content-Security-Policy",
-            "value": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob:; media-src 'self' https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://api.qrserver.com wss://*.firebaseio.com; font-src 'self' data:; frame-ancestors 'none';"
+            "value": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob:; media-src 'self' https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://api.qrserver.com https://api.emailjs.com wss://*.firebaseio.com; font-src 'self' data:; frame-ancestors 'none';"
           }
         ]
       },
