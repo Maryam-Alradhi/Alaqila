@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { collection, deleteDoc, doc, query, orderBy, onSnapshot, writeBatch, increment, getDoc, serverTimestamp } from "firebase/firestore";
+import { collection, deleteDoc, doc, query, orderBy, onSnapshot, writeBatch, increment, getDoc, serverTimestamp, deleteField } from "firebase/firestore";
 import { signOut } from "firebase/auth";
 import { db, auth } from "./firebase";
 import { useToast } from "./Toast";
@@ -139,7 +139,10 @@ export default function Admin() {
       const order = orders.find(o => o.id === id);
 
       const batch = writeBatch(db);
-      batch.update(doc(db,"orders",id), {status});
+      // ✅ نسجّل مين رفض/ألغى الطلب (الأدمن ولا العميل نفسه) — عشان ما يلتبس عليك لو طلب "نشط" فجأة صار مرفوض
+      batch.update(doc(db,"orders",id), status==="rejected"
+        ? { status, cancelledBy:"admin", cancelledAt:serverTimestamp() }
+        : { status, ...(order?.cancelledBy ? { cancelledBy:deleteField(), cancelledAt:deleteField() } : {}) });
       // ✅ نسجّل وقت الاكتمال بالضبط — تحتاجه خدمة طلبات الإرجاع (نافذة 15 يوم من هذا التاريخ)
       if (status === "delivered" || status === "collected") {
         batch.update(doc(db,"orders",id), { completedAt: serverTimestamp() });
@@ -476,6 +479,11 @@ export default function Admin() {
                             {order.status==="pending" && (
                               <span style={{ background:"rgba(245,158,11,0.15)", color:"#f59e0b", padding:"2px 8px", borderRadius:"99px", fontSize:"10px", border:"1px solid rgba(245,158,11,0.3)", fontWeight:"700" }}>
                                 🔔 يحتاج مراجعة
+                              </span>
+                            )}
+                            {order.status==="rejected" && order.cancelledBy==="customer" && (
+                              <span style={{ background:"rgba(59,130,246,0.12)", color:"#60a5fa", padding:"2px 8px", borderRadius:"99px", fontSize:"10px", border:"1px solid rgba(59,130,246,0.3)", fontWeight:"700" }}>
+                                🙋 ألغاه العميل بنفسه
                               </span>
                             )}
                           </div>

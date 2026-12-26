@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { doc, updateDoc, getDoc, collection, query, where, orderBy, getDocs, increment } from "firebase/firestore";
+import { doc, updateDoc, getDoc, collection, query, where, getDocs, increment, onSnapshot, serverTimestamp } from "firebase/firestore";
 import { db } from "./firebase";
 import { useAuth } from "./AuthContext";
 import { useToast } from "./Toast";
@@ -82,15 +82,13 @@ function TrackOrder() {
   useEffect(() => {
     if (orderNumber || authLoading) return;
     if (!user) { navigate("/login"); return; }
-    (async () => {
-      setOrdersLoading(true);
-      try {
-        const q = query(collection(db,"orders"), where("userId","==",user.uid), orderBy("createdAt","desc"));
-        const snap = await getDocs(q);
-        setMyOrders(snap.docs.map(d => ({ id:d.id, ...d.data() })));
-      } catch { setMyOrders([]); }
-      finally { setOrdersLoading(false); }
-    })();
+    // ✅ تحديث لحظي + بدون orderBy بالاستعلام (نرتّب بالمتصفح) — ما نعتمد على فهرس مركّب
+    setOrdersLoading(true);
+    const unsubOrders = onSnapshot(query(collection(db,"orders"), where("userId","==",user.uid)), (snap) => {
+      const list = snap.docs.map(d => ({ id:d.id, ...d.data() })) as any[];
+      list.sort((a,b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
+      setMyOrders(list); setOrdersLoading(false);
+    }, () => { setMyOrders([]); setOrdersLoading(false); });
     (async () => {
       setReturnsLoading(true);
       try {
@@ -100,6 +98,7 @@ function TrackOrder() {
       } catch { setMyReturns([]); }
       finally { setReturnsLoading(false); }
     })();
+    return () => unsubOrders();
   }, [orderNumber, user, authLoading]);
 
   const handleCancel = async () => {
@@ -116,8 +115,8 @@ function TrackOrder() {
           } catch { /* نكمل حتى لو فشل إرجاع منتج معيّن */ }
         }
       }
-      await updateDoc(doc(db,"orders",order.id), { status: "rejected" });
-      setOrder({ ...order, status: "rejected" });
+      await updateDoc(doc(db,"orders",order.id), { status: "rejected", cancelledBy: "customer", cancelledAt: serverTimestamp() });
+      setOrder({ ...order, status: "rejected", cancelledBy: "customer" });
       showToast("تم إلغاء الطلب وإرجاع الكمية للمخزون ✅", "info");
     } catch {
       showToast("فشل الإلغاء، حاول مجدداً ❌", "error");
@@ -129,8 +128,8 @@ function TrackOrder() {
   const steps = order?.deliveryType === "pickup" ? pickupSteps : deliverySteps;
   const currentIdx = order ? steps.findIndex(s => s.key === order.status) : -1;
   const isDone = order?.status === "delivered" || order?.status === "collected";
-  // ✅ ما نبين زر الإلغاء إلا لصاحب الطلب الفعلي (أو طلب زائر قديم بلا حساب) — يطابق قاعدة الحماية بالسيرفر
-  const canCancel = order?.status === "pending" && (!order.userId || order.userId === user?.uid);
+  // ✅ ما نبين زر الإلغاء إلا لصاحب الطلب الفعلي — يطابق قاعدة الحماية بالسيرفر
+  const canCancel = order?.status === "pending" && !!user && order.userId === user.uid;
   const showList = !orderNumber;
   // ✅ الطلبات اللي وصلت فعلاً (تم التوصيل/الاستلام) صارت تُعرض بصفحة "طلباتي" بدل هنا —
   // هذي الصفحة صارت خاصة بمتابعة الطلبات اللي لسا ما وصلت

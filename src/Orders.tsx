@@ -1,6 +1,6 @@
 import { useContext, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { collection, query, where, getDocs, orderBy } from "firebase/firestore";
+import { collection, query, where, onSnapshot } from "firebase/firestore";
 import { db } from "./firebase";
 import { useAuth } from "./AuthContext";
 import { CartContext } from "./CartContext";
@@ -25,6 +25,7 @@ export default function Orders() {
   const [orders,  setOrders]  = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState<string|null>(null);
+  const [loadError, setLoadError] = useState(false);
 
   // ✅ يضيف كل منتجات الطلب للسلة بنفس الكميات، ثم يوديك للسلة مباشرة
   const reorder = (order: any) => {
@@ -43,18 +44,15 @@ export default function Orders() {
     // بالخطأ لأن "user" يكون فاضي لحظياً قبل ما فايربيس يرجع الجواب
     if (authLoading) return;
     if (!user) { navigate("/login"); return; }
-    (async () => {
-      try {
-        const q = query(
-          collection(db, "orders"),
-          where("userId", "==", user.uid),
-          orderBy("createdAt", "desc")
-        );
-        const snap = await getDocs(q);
-        setOrders(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-      } catch { setOrders([]); }
-      finally { setLoading(false); }
-    })();
+    // ✅ تحديث لحظي: أول ما الأدمن يغيّر حالة الطلب لـ "تم التوصيل/الاستلام" يطلع هنا فوراً بدون تحديث الصفحة.
+    // وبدون orderBy بالاستعلام (نرتّب بالمتصفح) عشان ما نعتمد على فهرس مركّب — لو الفهرس ناقص الصفحة كانت تطلع فاضية بصمت
+    const q = query(collection(db, "orders"), where("userId", "==", user.uid));
+    const unsub = onSnapshot(q, (snap) => {
+      const list = snap.docs.map(d => ({ id: d.id, ...d.data() })) as any[];
+      list.sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
+      setOrders(list); setLoadError(false); setLoading(false);
+    }, () => { setLoadError(true); setLoading(false); });
+    return unsub;
   }, [user, authLoading]);
 
   // ✅ "طلباتي" صارت خاصة بالطلبات المكتملة فعلاً (وصلت أو استُلمت) — من هنا يصير طلب الإرجاع.
@@ -87,9 +85,10 @@ export default function Orders() {
 
         {completedOrders.length === 0 ? (
           <div className="card animate-slideUp" style={{ textAlign:"center", padding:"60px 20px" }}>
-            <div style={{ fontSize:"56px", marginBottom:"16px" }}>📭</div>
-            <h3 style={{ color:"var(--text)", marginBottom:"8px" }}>ما عندك طلبات وصلت بعد</h3>
-            <p style={{ color:"var(--text-muted)", marginBottom:"24px", fontSize:"14px" }}>أول ما يوصلك طلب، بيبين هنا</p>
+            <div style={{ fontSize:"56px", marginBottom:"16px" }}>{loadError ? "⚠️" : "📭"}</div>
+            <h3 style={{ color:"var(--text)", marginBottom:"8px" }}>{loadError ? "تعذّر تحميل طلباتك" : "ما عندك طلبات وصلت بعد"}</h3>
+            <p style={{ color:"var(--text-muted)", marginBottom:"12px", fontSize:"14px" }}>{loadError ? "تأكدي من الإنترنت وحدّثي الصفحة" : "أول ما يوصلك طلب، بيبين هنا"}</p>
+            <p style={{ color:"var(--text-muted)", marginBottom:"24px", fontSize:"12px", opacity:0.8 }}>أنتِ مسجّلة بحساب: <span dir="ltr" style={{ color:"var(--gold)" }}>{user?.email}</span> — الطلبات اللي تمت بحساب ثاني ما تظهر هنا</p>
             <button onClick={() => navigate("/shop")} className="btn-gold">تصفح المتجر ✨</button>
           </div>
         ) : (
