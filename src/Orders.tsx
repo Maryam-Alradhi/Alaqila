@@ -107,7 +107,7 @@ export default function Orders() {
                         {order.status==="delivered"||order.status==="collected" ? "✅" : order.status==="rejected" ? "❌" : "📦"}
                       </div>
                       <div style={{ minWidth:0 }}>
-                        <p style={{ color:"var(--gold)", fontWeight:"700", fontSize:"14px", margin:0 }}>#{order.orderNumber}</p>
+                        <p style={{ color:"var(--gold)", fontWeight:"700", fontSize:"14px", margin:0 }}><bdi dir="ltr">#{order.orderNumber}</bdi></p>
                         <p style={{ color:"var(--text-muted)", fontSize:"11px", margin:"2px 0 0" }}>
                           {order.createdAt?.toDate?.()?.toLocaleDateString("ar-BH")||"—"} · {(order.items||[]).length} منتج
                         </p>

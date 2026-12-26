@@ -11,29 +11,36 @@ import qualityIcon from "./assets/icons/quality.png";
 import uniqueDesignsIcon from "./assets/icons/unique-designs.png";
 import fastDeliveryIcon from "./assets/icons/fast-delivery.png";
 import whatsappIcon from "./assets/icons/whatsapp.png";
-import { useEffect, useState, useContext, useRef, useMemo } from "react";
+import { useEffect, useState, useContext, useRef, useMemo, lazy, Suspense } from "react";
 import { collection, getDocs, doc, getDoc } from "firebase/firestore";
 import { db } from "./firebase";
 import { Routes, Route, useNavigate, useLocation } from "react-router-dom";
 import Product from "./Product";
 import Cart from "./Cart";
 import { CartContext } from "./CartContext";
-import Wishlist from "./Wishlist";
 import { WishlistContext } from "./WishlistContext";
-import Checkout from "./Checkout";
-import Admin from "./Admin";
-import AdminLogin from "./AdminLogin";
-import TrackOrder from "./TrackOrder";
-import About from "./About";
-import Help from "./Help";
-import NotFound from "./NotFound";
 import Footer from "./Footer";
 import Login from "./Login";
-import Profile from "./Profile";
-import Orders from "./Orders";
 import { useAuth } from "./AuthContext";
 import { getActiveDiscount, getDiscountedPrice } from "./pricing";
 import { getCoverMedia } from "./media";
+
+// ✅ تحميل كسول: كود لوحة الأدمن والصفحات الثانوية ما ينحمّل إلا لما تنفتح الصفحة — يخفّف أول تحميل للزبونات
+const Checkout = lazy(() => import("./Checkout"));
+const Admin = lazy(() => import("./Admin"));
+const AdminLogin = lazy(() => import("./AdminLogin"));
+const TrackOrder = lazy(() => import("./TrackOrder"));
+const About = lazy(() => import("./About"));
+const Help = lazy(() => import("./Help"));
+const Profile = lazy(() => import("./Profile"));
+const Orders = lazy(() => import("./Orders"));
+const Wishlist = lazy(() => import("./Wishlist"));
+const NotFound = lazy(() => import("./NotFound"));
+const PageFallback = () => (
+  <div style={{ minHeight: "60vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
+    <div style={{ width: "36px", height: "36px", border: "3px solid #1a1a2e", borderTop: "3px solid #D4AF37", borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
+  </div>
+);
 
 // ✅ Module-level products cache — survives re-renders, cleared on page reload
 let _productsCache: any[] | null = null;
@@ -136,7 +143,7 @@ function App() {
         </div>
       </div>
     );
-    return isAdmin ? <Admin /> : <AdminLogin />;
+    return <Suspense fallback={<PageFallback />}>{isAdmin ? <Admin /> : <AdminLogin />}</Suspense>;
   }
 
   const hideNavOn  = ["/", "/login"];
@@ -286,6 +293,7 @@ function App() {
       )}
 
       {/* ── Routes ── */}
+      <Suspense fallback={<PageFallback />}>
       <Routes>
         <Route path="/"    element={<Login />} />
         <Route path="/login" element={<Login />} />
@@ -450,6 +458,7 @@ function App() {
         <Route path="/manage-store-aqeela" element={<div/>} />
         <Route path="*"                    element={<NotFound />} />
       </Routes>
+      </Suspense>
 
       {showFooter && <Footer />}
 

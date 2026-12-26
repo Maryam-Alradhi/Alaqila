@@ -217,7 +217,7 @@ function TrackOrder() {
                   <div key={o.id} onClick={() => navigate(`/track/${o.orderNumber}`)}
                     className="card animate-slideUp btn-3d" style={{ animationDelay:`${i*0.04}s`, padding:"18px", cursor:"pointer", display:"flex", justifyContent:"space-between", alignItems:"center", gap:"12px", flexWrap:"wrap" }}>
                     <div>
-                      <p style={{ color:"var(--gold)", fontWeight:"800", fontSize:"16px", margin:0 }}>#{o.orderNumber}</p>
+                      <p style={{ color:"var(--gold)", fontWeight:"800", fontSize:"16px", margin:0 }}><bdi dir="ltr">#{o.orderNumber}</bdi></p>
                       <p style={{ color:"var(--text-muted)", fontSize:"12px", margin:"4px 0 0" }}>
                         {o.createdAt?.toDate?.()?.toLocaleDateString("ar-BH") || "—"} · {(o.items||[]).length} منتج
                       </p>
@@ -259,7 +259,7 @@ function TrackOrder() {
                 return (
                   <div key={r.id} className="card animate-slideUp" style={{ padding:"18px" }}>
                     <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:"10px" }}>
-                      <p style={{ color:"var(--gold)", fontWeight:"800", fontSize:"15px", margin:0 }}>#{r.orderNumber}</p>
+                      <p style={{ color:"var(--gold)", fontWeight:"800", fontSize:"15px", margin:0 }}><bdi dir="ltr">#{r.orderNumber}</bdi></p>
                       <span style={{ background:c+"22", color:c, padding:"5px 12px", borderRadius:"20px", fontSize:"12px", border:`1px solid ${c}44`, fontWeight:"700" }}>
                         {returnStatusLabels[r.status] || r.status}
                       </span>
@@ -316,7 +316,7 @@ function TrackOrder() {
             <div className="card" style={{ padding:"20px" }}>
               <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:"10px" }}>
                 <div>
-                  <p style={{ color:"var(--gold)", fontWeight:"800", fontSize:"20px", margin:0 }}>#{order.orderNumber}</p>
+                  <p style={{ color:"var(--gold)", fontWeight:"800", fontSize:"20px", margin:0 }}><bdi dir="ltr">#{order.orderNumber}</bdi></p>
                   <p style={{ color:"var(--text-muted)", fontSize:"12px", margin:"4px 0 0" }}>
                     {order.createdAt?.toDate?.()?.toLocaleString("ar-BH") || "—"}
                   </p>
@@ -369,7 +369,7 @@ function TrackOrder() {
 
                     <div style={{ display:"flex", justifyContent:"space-between", fontSize:"12px", color:"var(--text-muted)", marginBottom:"4px" }}>
                       <span>رقم الطلب</span>
-                      <span style={{ color:"var(--gold)", fontWeight:"700", fontFamily:"monospace" }}>#{order.orderNumber}</span>
+                      <span style={{ color:"var(--gold)", fontWeight:"700", fontFamily:"monospace" }}><bdi dir="ltr">#{order.orderNumber}</bdi></span>
                     </div>
                     <div style={{ display:"flex", justifyContent:"space-between", fontSize:"12px", color:"var(--text-muted)", marginBottom:"14px" }}>
                       <span>التاريخ</span>

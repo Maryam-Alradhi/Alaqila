@@ -72,7 +72,7 @@ export default function ReturnRequestsManager() {
             <div key={r.id} className="card" style={{ padding: "16px" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "10px", flexWrap: "wrap" }}>
                 <div>
-                  <p style={{ color: "var(--gold)", fontWeight: "700", fontSize: "13px", margin: 0 }}>طلب #{r.orderNumber || r.orderId}</p>
+                  <p style={{ color: "var(--gold)", fontWeight: "700", fontSize: "13px", margin: 0 }}>طلب <bdi dir="ltr">#{r.orderNumber || r.orderId}</bdi></p>
                   <p style={{ color: "var(--text-muted)", fontSize: "12px", margin: "4px 0 0" }}>
                     {r.customerName || "عميل"} · {r.createdAt?.toDate?.()?.toLocaleDateString("ar-BH") || "—"}
                   </p>

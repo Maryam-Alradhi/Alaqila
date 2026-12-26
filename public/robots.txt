@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /manage-store-aqeela
+Disallow: /checkout
+Disallow: /profile
+Disallow: /orders

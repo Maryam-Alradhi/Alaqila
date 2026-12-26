@@ -27,7 +27,7 @@ import statisticsIcon from "./assets/icons/statistics.png";
 import reviewsIcon from "./assets/icons/quality.png";
 import returnsIcon from "./assets/icons/customer-service.png";
 import settingIcon from "./assets/icons/setting.png";
-import orderAlertsIcon from "./assets/icons/telegram-setting.png";
+import orderAlertsIcon from "./assets/icons/order-alerts.png";
 import whatsappIcon from "./assets/icons/whatsapp.png";
 // ── أيقونات حالة الطلب ──
 import pendingIcon from "./assets/icons/pending.png";
@@ -107,7 +107,15 @@ export default function Admin() {
   const [filter,      setFilter]      = useState("active");
   const [orderSearch, setOrderSearch] = useState("");
   const [loading,     setLoading]     = useState(true);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  // ✅ على الجوال القائمة الجانبية درج منزلق فوق المحتوى (مغلق افتراضياً) بدل ما تضغط المحتوى
+  const [isMobile, setIsMobile] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 820px)").matches);
+  const [sidebarOpen, setSidebarOpen] = useState(() => !(typeof window !== "undefined" && window.matchMedia("(max-width: 820px)").matches));
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 820px)");
+    const onChange = (e: MediaQueryListEvent) => { setIsMobile(e.matches); setSidebarOpen(!e.matches); };
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
   const { showToast } = useToast();
 
   // ✅ Fix: single onSnapshot for ALL orders — replaces getDocs + separate pending listener
@@ -218,10 +226,18 @@ export default function Admin() {
       statusLabels[o.status]||o.status, (o.total||0).toFixed(3),
       o.createdAt?.toDate?.()?.toLocaleDateString("ar-BH")||"",
     ]);
-    const csv = [header,...rows].map(r=>r.join(",")).join("\n");
+    // ✅ تنظيف الخلايا: يحمي من حقن المعادلات (خلية تبدأ بـ = + - @ تنفّذ كمعادلة بإكسل) ويحافظ على الأعمدة لو النص فيه فاصلة/سطر/علامة اقتباس
+    const cell = (v: unknown) => {
+      let t = String(v ?? "");
+      if (/^[=+\-@\t\r]/.test(t)) t = "'" + t;
+      return `"${t.replace(/"/g, '""')}"`;
+    };
+    const csv = [header,...rows].map(r=>r.map(cell).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8;"}));
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8;"}));
+    a.href = url;
     a.download = `orders-${Date.now()}.csv`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     showToast("تم التصدير 📊","success");
   };
 
@@ -243,17 +259,22 @@ export default function Admin() {
   const doneCount    = orders.filter(o=>o.status==="delivered"||o.status==="collected").length;
 
   const SIDEBAR_W = sidebarOpen ? "220px" : "60px";
+  const mobileDrawer = isMobile;   // جوال: الدرج fixed، وإذا انقفل يختفي كلياً
 
   return (
     <div style={{ display:"flex", minHeight:"100vh", background:"var(--bg)", direction:"rtl", fontFamily:"'Cairo',sans-serif" }}>
 
       {/* ── Sidebar ── */}
+      {mobileDrawer && sidebarOpen && (
+        <div onClick={()=>setSidebarOpen(false)} style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.6)", zIndex:90 }} />
+      )}
       <div style={{
         width:SIDEBAR_W, minHeight:"100vh", background:"#080b14",
         borderLeft:"1px solid var(--border)", flexShrink:0,
-        display:"flex", flexDirection:"column",
+        display: mobileDrawer && !sidebarOpen ? "none" : "flex", flexDirection:"column",
         transition:"width 0.25s cubic-bezier(0.4,0,0.2,1)",
-        overflow:"hidden", position:"sticky", top:0, height:"100vh",
+        overflow:"hidden",
+        ...(mobileDrawer ? { position:"fixed", top:0, right:0, bottom:0, height:"100dvh", zIndex:100, boxShadow:"-8px 0 30px rgba(0,0,0,0.6)" } : { position:"sticky", top:0, height:"100vh" }),
       }}>
         <div style={{ padding:"18px 14px", borderBottom:"1px solid var(--border)", display:"flex", alignItems:"center", gap:"10px", minHeight:"64px" }}>
           <div className="icon-badge-3d" style={{ width:"32px", height:"32px", borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:"16px", flexShrink:0 }}>💍</div>
@@ -274,7 +295,7 @@ export default function Admin() {
               {navItems.filter(n=>n.group===group).map(item => {
                 const active = tab === item.key;
                 return (
-                  <button key={item.key} onClick={()=>setTab(item.key)} title={item.label} className="btn-3d"
+                  <button key={item.key} onClick={()=>{ setTab(item.key); if (mobileDrawer) setSidebarOpen(false); }} title={item.label} className="btn-3d"
                     style={{
                       width:"100%", padding: sidebarOpen ? "10px 12px" : "10px", borderRadius:"10px",
                       border:"none", background:active?"rgba(212,175,55,0.12)":"transparent",
@@ -314,8 +335,11 @@ export default function Admin() {
 
       {/* ── Main content ── */}
       <div style={{ flex:1, minWidth:0, display:"flex", flexDirection:"column" }}>
-        <div style={{ background:"#080b14", borderBottom:"1px solid var(--border)", padding:"0 20px", height:"64px", display:"flex", alignItems:"center", justifyContent:"space-between", gap:"12px", position:"sticky", top:0, zIndex:40 }}>
-          <h2 className="font-display" style={{ color:"var(--text)", fontSize:"16px", fontWeight:"700", margin:0, display:"flex", alignItems:"center", gap:"8px" }}>
+        <div style={{ background:"#080b14", borderBottom:"1px solid var(--border)", padding: isMobile ? "0 12px" : "0 20px", height:"64px", display:"flex", alignItems:"center", justifyContent:"space-between", gap:"12px", position:"sticky", top:0, zIndex:40 }}>
+          {isMobile && (
+            <button onClick={()=>setSidebarOpen(true)} aria-label="القائمة" style={{ background:"var(--gold-dim)", border:"1px solid var(--gold-border)", color:"var(--gold)", borderRadius:"10px", width:"40px", height:"40px", fontSize:"20px", cursor:"pointer", flexShrink:0 }}>☰</button>
+          )}
+          <h2 className="font-display" style={{ color:"var(--text)", fontSize:"16px", fontWeight:"700", margin:0, display:"flex", alignItems:"center", gap:"8px", flex: isMobile ? 1 : undefined }}>
             <img src={navItems.find(n=>n.key===tab)?.icon} alt="" style={{ width:"18px", height:"18px", objectFit:"contain", filter:"invert(1)" }} />
             {navItems.find(n=>n.key===tab)?.label}
           </h2>
@@ -444,7 +468,7 @@ export default function Admin() {
                       <div style={{ padding:"16px 18px", display:"flex", justifyContent:"space-between", flexWrap:"wrap", gap:"10px", background:order.status==="pending"?"rgba(245,158,11,0.04)":"transparent" }}>
                         <div>
                           <div style={{ display:"flex", alignItems:"center", gap:"8px", flexWrap:"wrap" }}>
-                            <span style={{ color:"var(--gold)", fontWeight:"800", fontSize:"14px" }}>#{order.orderNumber}</span>
+                            <span style={{ color:"var(--gold)", fontWeight:"800", fontSize:"14px" }}><bdi dir="ltr">#{order.orderNumber}</bdi></span>
                             <span style={{ background:c+"22", color:c, padding:"2px 10px", borderRadius:"99px", fontSize:"10px", border:`1px solid ${c}33`, fontWeight:"700", display:"inline-flex", alignItems:"center", gap:"5px" }}>
                               <img src={statusIcons[order.status]} alt="" style={{ width:"12px", height:"12px", objectFit:"contain", filter:"invert(1)" }} />
                               {statusLabels[order.status]}

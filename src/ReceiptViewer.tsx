@@ -30,7 +30,7 @@ export default function ReceiptViewer({ orderNumber }: { orderNumber: string }) 
       {open && createPortal(
         <div onClick={() => setOpen(false)} style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.88)", zIndex:600, display:"flex", alignItems:"center", justifyContent:"center", padding:"20px" }}>
           <div onClick={e => e.stopPropagation()} style={{ maxWidth:"520px", width:"100%", maxHeight:"90vh", overflow:"auto", background:"var(--bg-card)", border:"1px solid var(--gold-border)", borderRadius:"var(--radius)", padding:"16px", direction:"rtl", textAlign:"center" }}>
-            <p style={{ color:"var(--gold)", fontWeight:700, fontSize:"13px", margin:"0 0 12px", fontFamily:"monospace" }}>#{orderNumber}</p>
+            <p style={{ color:"var(--gold)", fontWeight:700, fontSize:"13px", margin:"0 0 12px", fontFamily:"monospace" }}><bdi dir="ltr">#{orderNumber}</bdi></p>
             {loading && <p style={{ color:"var(--text-muted)" }}>جاري التحميل...</p>}
             {error && <p style={{ color:"#f59e0b", fontSize:"13px", lineHeight:1.7 }}>{error}</p>}
             {image && <img src={image} alt="إيصال الدفع" style={{ width:"100%", borderRadius:"8px" }} />}

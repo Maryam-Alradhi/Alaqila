@@ -517,7 +517,7 @@ export default function ManageProducts() {
 
                 <div>
                   <label style={lbl}>الكمية الإجمالية</label>
-                  <input type="number" min="0" value={form.quantity} onChange={e => setForm(f => ({ ...f, quantity: e.target.value }))} className="inp" dir="ltr" />
+                  <input type="number" min="0" inputMode="numeric" value={form.quantity} onFocus={e => e.target.select()} onChange={e => setForm(f => ({ ...f, quantity: e.target.value }))} className="inp" dir="ltr" />
                 </div>
 
                 <p style={{ color:"var(--text-muted)", fontSize:"11px", background:"rgba(184,150,46,0.04)", border:"1px solid var(--gold-border)", borderRadius:"var(--radius-sm)", padding:"10px 12px" }}>

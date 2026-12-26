@@ -231,7 +231,7 @@ export default function Checkout() {
           <div style={{ fontSize:"44px", marginBottom:"14px" }}>🎉</div>
           <h2 className="font-display gold-shimmer" style={{ fontSize:"20px", fontWeight:"800", margin:"0 0 8px" }}>تم إرسال طلبك بنجاح!</h2>
           <p style={{ color:"var(--text-muted)", fontSize:"13px", marginBottom:"18px" }}>
-            رقم طلبك: <span style={{ color:"var(--gold)", fontWeight:"700", fontFamily:"monospace" }}>#{successInfo.orderNumber}</span>
+            رقم طلبك: <span style={{ color:"var(--gold)", fontWeight:"700", fontFamily:"monospace" }}><bdi dir="ltr">#{successInfo.orderNumber}</bdi></span>
           </p>
           <div style={{ background:"rgba(212,175,55,0.06)", border:"1px solid var(--gold-border)", borderRadius:"var(--radius)", padding:"14px 16px", marginBottom:"20px", textAlign:"right" }}>
             <p style={{ color:"var(--text-dim)", fontSize:"12px", margin:0, lineHeight:1.8 }}>

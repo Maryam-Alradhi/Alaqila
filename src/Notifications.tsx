@@ -102,7 +102,7 @@ export default function Notifications() {
                 onMouseEnter={e => e.currentTarget.style.background="rgba(245,158,11,0.1)"}
                 onMouseLeave={e => e.currentTarget.style.background="rgba(245,158,11,0.06)"}>
                 <div>
-                  <p style={{ color:"#f59e0b", fontWeight:"700", fontSize:"14px", margin:0 }}>#{order.orderNumber}</p>
+                  <p style={{ color:"#f59e0b", fontWeight:"700", fontSize:"14px", margin:0 }}><bdi dir="ltr">#{order.orderNumber}</bdi></p>
                   <p style={{ color:"var(--text-muted)", fontSize:"11px", margin:"3px 0 0" }}>
                     {order.customer?.name} · {timeAgo(order.createdAt)}
                   </p>
@@ -136,7 +136,7 @@ export default function Notifications() {
               <div style={{ width:"8px", height:"8px", borderRadius:"50%", background:c, flexShrink:0 }} />
               <div style={{ flex:1, minWidth:0 }}>
                 <p style={{ color:"var(--text)", fontSize:"12px", margin:0, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>
-                  <span style={{ color:"var(--gold)", fontWeight:"700" }}>#{order.orderNumber}</span> — {order.customer?.name||"—"}
+                  <span style={{ color:"var(--gold)", fontWeight:"700" }}><bdi dir="ltr">#{order.orderNumber}</bdi></span> — {order.customer?.name||"—"}
                 </p>
               </div>
               <span style={{ color:"var(--text-muted)", fontSize:"11px", flexShrink:0 }}>{timeAgo(order.createdAt)}</span>

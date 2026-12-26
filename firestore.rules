@@ -35,7 +35,7 @@ service cloud.firestore {
     //   و userId بالمستند لازم يطابق هوية اللي يكتب — يمنع أي شخص يفبرك طلب باسم حساب غيره
     // - جلب طلب واحد بمعرفه (get): مفتوح — تتبع الطلب يعتمد على معرفة رقم الطلب نفسه (غير قابل للتخمين)
     // - سرد/استعلام الطلبات (list): الأدمن فقط، أو المستخدم المسجل لطلباته هو فقط
-    // - تعديل: الأدمن، أو صاحب الطلب المسجل (أو طلب زائر قديم بلا userId) يقدر بس يلغي طلبه وهو لسا "pending"
+    // - تعديل: الأدمن، أو صاحب الطلب المسجل يقدر بس يلغي طلبه وهو لسا "pending"
     // - حذف: الأدمن فقط
     match /orders/{id} {
       allow get:    if true;
@@ -53,7 +53,7 @@ service cloud.firestore {
         (resource.data.status == "pending" &&
          request.resource.data.status == "rejected" &&
          request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status"]) &&
-         (resource.data.userId == null || (isSignedIn() && request.auth.uid == resource.data.userId)));
+         isSignedIn() && request.auth.uid == resource.data.userId);
       allow delete: if isAdmin();
     }
 
@@ -76,7 +76,11 @@ service cloud.firestore {
     //   (الاسم/الهاتف/العنوان)، أو ينقص رصيده هو بس وقت ما يستخدمه بالدفع (ما يقدر يزوّد رصيده لنفسه أبداً)
     match /users/{uid} {
       allow read:   if isAdmin() || (isSignedIn() && request.auth.uid == uid);
-      allow create: if isSignedIn() && request.auth.uid == uid;
+      // ✅ ملف المستخدم الجديد: حقول معروفة فقط والرصيد لازم 0 — يمنع أي حد يكتب لنفسه رصيد مباشرة بدل ما يمرّ بالواجهة
+      allow create: if isSignedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(["uid","name","email","phone","address","balance","createdAt"])
+        && request.resource.data.get("balance", 0) == 0
+        && request.resource.data.get("uid", uid) == uid;
       allow update: if isAdmin()
         || (isSignedIn() && request.auth.uid == uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["name","phone","address"]))
@@ -117,7 +121,7 @@ service cloud.firestore {
     // - تعديل الحالة (موافقة/رفض): الأدمن فقط
     // - حذف: الأدمن، أو صاحب التقييم نفسه بس وهو لسا قيد المراجعة (قبل ما يوافق عليه الأدمن)
     match /reviews/{id} {
-      allow get:  if true;
+      allow get:  if resource.data.status == "approved" || isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
       allow list: if resource.data.status == "approved"
         || isAdmin()
         || (isSignedIn() && resource.data.userId == request.auth.uid);
@@ -144,7 +148,7 @@ service cloud.firestore {
     // - تعديل الحالة (موافقة/رفض): الأدمن فقط — الموافقة ما تسوي شي تلقائي بالنظام، الأدمن تتواصل يدوياً
     // - حذف: الأدمن، أو صاحب الطلب نفسه بس وهو لسا قيد المراجعة
     match /returnRequests/{id} {
-      allow get:  if true;
+      allow get:  if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
       allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
       allow create: if isSignedIn()
         && request.resource.data.userId == request.auth.uid

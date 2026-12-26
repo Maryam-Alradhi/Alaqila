@@ -10,7 +10,6 @@ import ringShowcaseImage from "./assets/login-page.png";
 import qualityIcon from "./assets/icons/quality.png";
 import fastDeliveryIcon from "./assets/icons/fast-delivery.png";
 import uniqueDesignsIcon from "./assets/icons/unique-designs.png";
-import appleIcon from "./assets/icons/apple.png";
 import encryptedIcon from "./assets/icons/encrypted.png";
 import dataProtectedIcon from "./assets/icons/data-protected.png";
 import keyIcon from "./assets/icons/key.png";
@@ -67,10 +66,6 @@ export default function Login() {
     } catch {
       showToast("تعذّر تسجيل الدخول بجوجل، حاول مجدداً", "error");
     } finally { setLoading(false); }
-  };
-
-  const handleAppleLogin = () => {
-    showToast("تسجيل الدخول بـ Apple يحتاج ربط حساب Apple Developer أولاً — خبريني إذا تبين نفعّلها", "info");
   };
 
   const reset = () => { setName(""); setEmail(""); setPassword(""); setLoading(false); };
@@ -347,10 +342,6 @@ export default function Login() {
 
             {/* Social login */}
             <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginBottom: "18px" }}>
-              <button onClick={handleAppleLogin} disabled={loading} className="btn-3d"
-                style={{ width: "100%", padding: "12px", background: "var(--bg-card)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: "var(--radius)", fontSize: "13px", fontWeight: "600", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", fontFamily: "inherit" }}>
-                <img src={appleIcon} alt="" style={{ width: "16px", height: "16px", objectFit: "contain", filter: "invert(1)" }} /> تسجيل الدخول بـ Apple
-              </button>
               <button onClick={handleGoogleLogin} disabled={loading} className="btn-3d"
                 style={{ width: "100%", padding: "12px", background: "var(--bg-card)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: "var(--radius)", fontSize: "13px", fontWeight: "600", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", fontFamily: "inherit" }}>
                 <span style={{ width: "16px", height: "16px", borderRadius: "50%", background: "#4285F4", color: "#fff", fontSize: "10px", fontWeight: "900", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>G</span>
