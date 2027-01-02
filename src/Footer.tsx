@@ -73,7 +73,7 @@ export default function Footer() {
               <img src={whatsappIcon} alt="" style={{ width: "15px", height: "15px", objectFit: "contain", filter: "invert(1)" }} /> واتساب
             </a>
             <a
-              href={`https://instagram.com`}
+              href="https://www.instagram.com/alaqila.bahrain"
               target="_blank"
               rel="noreferrer"
               style={{ display: "flex", alignItems: "center", gap: "8px", color: "#c13584", fontSize: "13px", textDecoration: "none", padding: "4px 0" }}
