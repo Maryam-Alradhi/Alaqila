@@ -32,7 +32,7 @@ export default function NotificationSettings() {
         <div>
           <p style={{ color:"#22c55e", fontWeight:"700", fontSize:"13px", margin:"0 0 4px" }}>إشعارات الطلبات بالإيميل (مجاني)</p>
           <p style={{ color:"rgba(34,197,94,0.7)", fontSize:"12px", margin:0, lineHeight:"1.6" }}>
-            كل طلب جديد وكل تنبيه مخزون منخفض يوصلك على إيميلك. إيصال التحويل (Benefit) يظهر لك داخل بطاقة الطلب بزر "عرض إيصال الدفع".
+            كل طلب جديد وكل تنبيه مخزون منخفض يوصلك على إيميلك.
           </p>
         </div>
       </div>

@@ -16,7 +16,6 @@ export default function StoreSettings() {
   const [form, setForm] = useState({
     storeName: "العقيلة",
     whatsapp: "",
-    iban: "",
     deliveryFee: "2",
     deliveryNote: "",
     pickupNote: "سيتواصل معك البائع لتحديد وقت الاستلام",
@@ -117,9 +116,6 @@ export default function StoreSettings() {
             </Field>
             <Field label="رقم واتساب" hint="بدون + (مثال: 97312345678)">
               <input className="inp" value={form.whatsapp} onChange={e => f("whatsapp", e.target.value)} placeholder="97312345678" dir="ltr" />
-            </Field>
-            <Field label="IBAN — Benefit" hint="رقم IBAN لحسابك البنكي">
-              <input className="inp" value={form.iban} onChange={e => f("iban", e.target.value)} placeholder="BH29BMAG1299123456BHD01" dir="ltr" />
             </Field>
           </div>
         </div>

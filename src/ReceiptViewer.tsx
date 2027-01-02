@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "./firebase";
 
-// عرض إيصال التحويل (Benefit) للأدمن — يُجلب عند الضغط فقط عشان ما نحمّل صور ثقيلة مع قائمة الطلبات
+// عرض إيصال التحويل للطلبات القديمة فقط (الدفع بالتحويل موقوف) — للأدمن — يُجلب عند الضغط فقط عشان ما نحمّل صور ثقيلة مع قائمة الطلبات
 export default function ReceiptViewer({ orderNumber }: { orderNumber: string }) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);

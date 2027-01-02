@@ -10,7 +10,7 @@ import androidIcon from "./assets/icons/android.png";
 import qualityIcon from "./assets/icons/quality.png";
 import uniqueDesignsIcon from "./assets/icons/unique-designs.png";
 import fastDeliveryIcon from "./assets/icons/fast-delivery.png";
-import whatsappIcon from "./assets/icons/whatsapp.png";
+import SocialButtons from "./SocialButtons";
 import { useEffect, useState, useContext, useRef, useMemo, lazy, Suspense } from "react";
 import { collection, getDocs, doc, getDoc } from "firebase/firestore";
 import { db } from "./firebase";
@@ -465,13 +465,10 @@ function App() {
       {showFooter && <Footer />}
       {showNavbar && <BottomNav cartCount={cartCount} loggedIn={!!user} />}
 
-      {/* WhatsApp FAB — ما يطلع بالسلة والدفع عشان ما يغطي الأزرار */}
-      {!["/cart", "/checkout"].includes(location.pathname) && <a href={`https://wa.me/${whatsapp}`} target="_blank" rel="noreferrer" aria-label="واتساب" className={showNavbar ? "fab-whatsapp" : undefined}
-        style={{ position: "fixed", bottom: "24px", left: "24px", background: "#25D366", width: "52px", height: "52px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "24px", boxShadow: "0 4px 20px rgba(37,211,102,0.45)", textDecoration: "none", zIndex: 200, transition: "var(--transition)" }}
-        onMouseEnter={e => (e.currentTarget as HTMLAnchorElement).style.transform = "scale(1.1)"}
-        onMouseLeave={e => (e.currentTarget as HTMLAnchorElement).style.transform = "scale(1)"}>
-        <img src={whatsappIcon} alt="" style={{ width: "24px", height: "24px", objectFit: "contain", filter: "invert(1)" }} />
-      </a>}
+      {/* دوائر واتساب/إنستغرام/تيك توك — ما تطلع بالسلة والدفع ولوحة التحكم عشان ما تغطي الأزرار */}
+      {!["/cart", "/checkout", "/manage-store-aqeela"].includes(location.pathname) && (
+        <SocialButtons whatsapp={whatsapp} aboveBottomNav={showNavbar} />
+      )}
     </div>
   );
 }

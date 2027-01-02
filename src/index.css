@@ -391,7 +391,10 @@ input, button, textarea, select {
   .bottom-nav button.active { color: var(--gold); font-weight: 800; }
   .bottom-nav-icon { position: relative; display: flex; }
   .has-bottom-nav { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
-  .fab-whatsapp { bottom: calc(76px + env(safe-area-inset-bottom)) !important; left: 14px !important; width: 46px !important; height: 46px !important; }
+  .social-fabs { left: 12px !important; bottom: 20px !important; gap: 8px !important; }
+  .social-fabs.above-nav { bottom: calc(74px + env(safe-area-inset-bottom)) !important; }
+  .social-fab { width: 40px !important; height: 40px !important; }
+  .social-fab img { width: 19px !important; height: 19px !important; }
 }
 
 /* ── على اللمس: بدون حركة "رفع" تبقى عالقة بعد الضغط ── */
@@ -411,3 +414,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   box-shadow: 0 6px 16px rgba(203,174,130,0.35), inset 0 1px 2px rgba(255,255,255,0.5), inset 0 -2px 4px rgba(0,0,0,0.2);
   animation: iconFloat 3.5s ease-in-out infinite;
 }
+
+/* ── دوائر التواصل العائمة ── */
+.social-fabs { position: fixed; left: 24px; bottom: 24px; z-index: 200; display: flex; flex-direction: column; gap: 10px; }
+.social-fab { width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; text-decoration: none; border: 1px solid rgba(255,255,255,0.18); box-shadow: 0 4px 16px rgba(0,0,0,0.45); transition: transform .2s; }
+.social-fab img { width: 22px; height: 22px; object-fit: contain; }
+.social-fab:hover { transform: scale(1.1); }

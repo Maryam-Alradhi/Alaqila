@@ -1,6 +1,8 @@
 import { useNavigate } from "react-router-dom";
 import whatsappIcon from "./assets/icons/whatsapp.png";
 import instagramIcon from "./assets/icons/instagram.png";
+import { TikTokIcon } from "./Icons";
+import { INSTAGRAM_URL, TIKTOK_URL } from "./socialLinks";
 import { useWhatsappNumber } from "./useStoreSettings";
 
 export default function Footer() {
@@ -73,12 +75,20 @@ export default function Footer() {
               <img src={whatsappIcon} alt="" style={{ width: "15px", height: "15px", objectFit: "contain", filter: "invert(1)" }} /> واتساب
             </a>
             <a
-              href="https://www.instagram.com/alaqila.bahrain"
+              href={INSTAGRAM_URL}
               target="_blank"
               rel="noreferrer"
               style={{ display: "flex", alignItems: "center", gap: "8px", color: "#c13584", fontSize: "13px", textDecoration: "none", padding: "4px 0" }}
             >
               <img src={instagramIcon} alt="" style={{ width: "15px", height: "15px", objectFit: "contain", filter: "invert(1)" }} /> إنستغرام
+            </a>
+            <a
+              href={TIKTOK_URL}
+              target="_blank"
+              rel="noreferrer"
+              style={{ display: "flex", alignItems: "center", gap: "8px", color: "var(--text)", fontSize: "13px", textDecoration: "none", padding: "4px 0" }}
+            >
+              <TikTokIcon size={15} /> تيك توك
             </a>
           </div>
         </div>

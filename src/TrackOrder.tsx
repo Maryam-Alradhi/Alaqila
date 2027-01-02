@@ -32,7 +32,7 @@ const returnStatusColors: Record<string,string> = { pending:"#CBAE82", approved:
 
 const trustFeatures = [
   { icon:customerServiceIcon, title:"دعم على مدار الساعة", desc:"فريق الدعم جاهز لمساعدتك 24/7" },
-  { icon:securePaymentIcon, title:"دفع آمن",              desc:"جميع عمليات الدفع مشفرة 100%" },
+  { icon:securePaymentIcon, title:"الدفع عند الاستلام",   desc:"ادفعي كاش وقت ما يوصلك طلبك" },
   { icon:fastDeliveryIcon, title:"شحن سريع",             desc:"توصيل طلبك بسرعة في جميع أنحاء البحرين" },
   { icon:qualityIcon, title:"جودة مضمونة",          desc:"ضمان على جميع المنتجات" },
 ];
@@ -427,7 +427,7 @@ function TrackOrder() {
                     <div style={{ marginTop:"12px", background:"rgba(0,0,0,0.2)", borderRadius:"8px", padding:"8px 12px", display:"flex", justifyContent:"space-between", fontSize:"12px" }}>
                       <span style={{ color:"var(--text-muted)" }}>طريقة الدفع</span>
                       <span style={{ color:"var(--text)", fontWeight:"700" }}>
-                        {order.paymentMethod === "cod" ? "💵 كاش" : order.paymentMethod === "benefit" ? "💳 Benefit" : "💰 رصيد"}
+                        {order.paymentMethod === "cod" ? "💵 كاش" : order.paymentMethod === "balance" ? "💰 رصيد" : "💳 تحويل"}
                       </span>
                     </div>
 

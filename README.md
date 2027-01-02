@@ -22,7 +22,6 @@ cp .env.example .env
 | `VITE_FIREBASE_STORAGE_BUCKET` | نفس المكان |
 | `VITE_FIREBASE_MESSAGING_SENDER_ID` | نفس المكان |
 | `VITE_FIREBASE_APP_ID` | نفس المكان |
-| `VITE_BENEFIT_IBAN` | رقم الـ IBAN الحقيقي لحسابك البنكي (أو اضبطه من لوحة الأدمن) |
 | `VITE_WHATSAPP_NUMBER` | رقم الواتساب بدون + (مثال: 97337573375) (أو اضبطه من لوحة الأدمن) |
 | `VITE_ADMIN_EMAIL` | إيميل (أو أكثر مفصولين بفاصلة) حساب الأدمن — لازم يطابق قائمة `isAdmin()` بـ `firestore.rules` و`storage.rules` بالضبط |
 | `VITE_EMAILJS_SERVICE_ID` / `VITE_EMAILJS_PUBLIC_KEY` / `VITE_EMAILJS_ADMIN_TEMPLATE_ID` | EmailJS (لازم من نفس حساب EmailJS) — إشعارات الأدمن وإيميلات العملاء |
@@ -67,7 +66,7 @@ firebase deploy --only firestore:rules,storage:rules
 
 ## 🔔 الإشعارات (إيميل — EmailJS)
 
-كل طلب جديد وتنبيهات المخزون المنخفض توصل الأدمن بالإيميل (200 إيميل/شهر مجاناً). إيصال التحويل يتخزّن بمجموعة `orderReceipts` (الأدمن فقط) ويظهر بزر "عرض إيصال الدفع" بالطلب. خطوات إعداد القالب بلوحة الأدمن ← "إشعارات الطلبات". المتغير المطلوب: `VITE_EMAILJS_ADMIN_TEMPLATE_ID`.
+كل طلب جديد وتنبيهات المخزون المنخفض توصل الأدمن بالإيميل (200 إيميل/شهر مجاناً). خطوات إعداد القالب بلوحة الأدمن ← "إشعارات الطلبات". المتغير المطلوب: `VITE_EMAILJS_ADMIN_TEMPLATE_ID`.
 
 ---
 

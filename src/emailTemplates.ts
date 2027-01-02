@@ -50,7 +50,6 @@ export function buildOrderEmailHtml(orderNumber: string, o: any): string {
   const pay = o.paymentMethod;
   const payBadge =
     pay === "cod" ? { bg: "#f6efe2", fg: "#80603E", text: "⚠️ لم يُدفع بعد — كاش عند الاستلام" }
-    : pay === "benefit" ? { bg: "#e5f7ea", fg: "#16793a", text: "✅ تحويل Benefit — الإيصال داخل لوحة التحكم" }
     : { bg: "#e5f7ea", fg: "#16793a", text: "✅ مدفوع من رصيد العميل" };
 
   const row = (label: string, value: string) =>

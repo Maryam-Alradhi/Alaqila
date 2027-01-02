@@ -65,7 +65,6 @@ const statusIcons: Record<string,string> = {
 
 const paymentStatusLabels: Record<string,string> = {
   cod: "لم يُدفع بعد (كاش عند الاستلام)",
-  benefit: "تم الدفع (تحويل Benefit)",
   balance: "مدفوع بالكامل من الرصيد",
 };
 
@@ -76,7 +75,7 @@ async function sendOrderStatusEmail(order: any, status: OrderStatus) {
   const email = order?.customer?.email;
   if (!email) return;
   const statusLabel = statusLabels[status] || status;
-  const paymentLabel = paymentStatusLabels[order.paymentMethod] || "—";
+  const paymentLabel = paymentStatusLabels[order.paymentMethod] || "مدفوع بتحويل (طلب قديم)";
   const text = `مرحباً ${order.customer?.name || "عميلنا"}، حالة طلبك رقم ${order.orderNumber}: ${statusLabel}. الإجمالي: ${Number(order.total || 0).toFixed(3)} BD.`;
   // sendEmail ما يرمي خطأ أبداً — فشل الإيميل ما يوقف تحديث حالة الطلب
   await sendEmail(email, `${statusLabel} — طلبك رقم ${order.orderNumber}`, text, buildStatusEmailHtml({
@@ -250,7 +249,7 @@ export default function Admin() {
     const header = ["رقم الطلب","الاسم","الهاتف","العنوان","الدفع","النوع","الحالة","الإجمالي","التاريخ"];
     const rows = filtered.map(o => [
       o.orderNumber||"", o.customer?.name||"", o.customer?.phone||"",
-      o.customer?.address||"", o.paymentMethod==="benefit"?"بنفت":"كاش",
+      o.customer?.address||"", o.paymentMethod==="balance"?"رصيد":o.paymentMethod==="cod"?"كاش":"تحويل",
       o.deliveryType==="delivery"?"توصيل":"استلام",
       statusLabels[o.status]||o.status, (o.total||0).toFixed(3),
       o.createdAt?.toDate?.()?.toLocaleDateString("ar-BH")||"",
@@ -526,7 +525,7 @@ export default function Admin() {
                         <span style={{ color:"var(--text-dim)" }}>👤 {customer.name||"—"}</span>
                         <a href={`tel:${customer.phone}`} style={{ color:"#3b82f6", textDecoration:"none" }}>📞 {customer.phone||"—"}</a>
                         {customer.address && <span style={{ color:"var(--text-dim)" }}>📍 {customer.address}</span>}
-                        <span style={{ color:"var(--text-dim)" }}>💳 {order.paymentMethod==="benefit"?"بنفت":order.paymentMethod==="balance"?"رصيد":"كاش"}</span>
+                        <span style={{ color:"var(--text-dim)" }}>💳 {order.paymentMethod==="balance"?"رصيد":order.paymentMethod==="cod"?"كاش":"تحويل (طلب قديم)"}</span>
                         {order.hasReceipt && <ReceiptViewer orderNumber={order.orderNumber || order.id} />}
                       </div>
 

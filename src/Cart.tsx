@@ -176,7 +176,7 @@ function Cart() {
       <div className="card" style={{ marginTop: "18px", padding: 0, overflow: "hidden", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
         {[
           { icon: customerServiceIcon, title: "دعم على مدار الساعة", desc: "فريق الدعم جاهز لمساعدتك 24/7" },
-          { icon: securePaymentIcon, title: "دفع آمن", desc: "جميع عمليات الدفع مشفرة 100%" },
+          { icon: securePaymentIcon, title: "الدفع عند الاستلام", desc: "ادفعي كاش وقت ما يوصلك طلبك" },
           { icon: fastDeliveryIcon, title: "شحن سريع", desc: "توصيل طلبك بسرعة داخل البحرين" },
           { icon: qualityIcon, title: "جودة مضمونة", desc: "ضمان أصلية 925 على جميع المنتجات" },
         ].map((f, i, arr) => (

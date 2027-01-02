@@ -9,7 +9,7 @@ import { useAuth } from "./AuthContext";
 import AuthGateModal from "./AuthGateModal";
 import { currentUnitPrice, stockOf } from "./pricing";
 import { loadStoreSettings } from "./useStoreSettings";
-import { notifyAdmin, buildOrderMessage, buildOrderEmailHtml, compressImageToDataUrl } from "./notify";
+import { notifyAdmin, buildOrderMessage, buildOrderEmailHtml } from "./notify";
 import fastDeliveryIcon from "./assets/icons/fast-delivery.png";
 import qualityIcon from "./assets/icons/quality.png";
 import customerServiceIcon from "./assets/icons/customer-service.png";
@@ -41,7 +41,6 @@ export default function Checkout() {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const topRef = useRef<HTMLDivElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
 
   const [name,        setName]        = useState(profile?.name    || "");
@@ -49,15 +48,11 @@ export default function Checkout() {
   const [address,     setAddress]     = useState(profile?.address || "");
   const [notes,       setNotes]       = useState("");
   const [loading,     setLoading]     = useState(false);
-  const [payment,     setPayment]     = useState<"cod"|"benefit"|"balance"|null>(null);   // ← null = لم يختر بعد
+  const [payment,     setPayment]     = useState<"cod"|"balance"|null>(null);   // ← null = لم يختر بعد
   const [delivery,    setDelivery]    = useState<"delivery"|"pickup"|null>(null);           // ← null = لم يختر بعد
   const [useBalance,  setUseBalance]  = useState(false);
   const [storeSettings, setStoreSettings] = useState<any>({ deliveryFee:"2", loyaltyPercent:"5", loyaltyEnabled:true });
   const [successInfo, setSuccessInfo] = useState<{ orderNumber: string } | null>(null);
-
-  // إيصال الدفع
-  const [receiptFile,    setReceiptFile]    = useState<File|null>(null);
-  const [receiptPreview, setReceiptPreview] = useState<string|null>(null);
 
   // scroll للأعلى عند فتح الصفحة
   useEffect(() => { window.scrollTo({ top: 0, behavior: "smooth" }); }, []);
@@ -88,18 +83,6 @@ export default function Checkout() {
   const balanceDiscount  = applyBalance ? Math.min(balance, dueBeforeBalance) : 0;
   const total             = Math.max(0, subtotal+delivFee-couponDiscount-balanceDiscount);
 
-  // ✅ الحد الأقصى 600KB — الإيصال يُحفظ base64 مؤقتاً داخل مستند الطلب بفايرستور،
-  // وفايرستور له حد أقصى 1MB لحجم المستند الواحد، فلازم نضل تحته بهامش أمان
-  const MAX_RECEIPT_BYTES = 600 * 1024;
-  const handleReceiptChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith("image/")) { showToast("اختر صورة فقط 🖼️","warning"); return; }
-    if (file.size > MAX_RECEIPT_BYTES) { showToast("الحجم الأقصى 600KB — قصّر حجم الصورة وحاول مرة أخرى","warning"); return; }
-    setReceiptFile(file);
-    setReceiptPreview(URL.createObjectURL(file));
-  };
-
   const validate = (): string|null => {
     if (!delivery)           return "اختر طريقة الاستلام";
     if (!payment)            return "اختر طريقة الدفع";
@@ -108,7 +91,6 @@ export default function Checkout() {
     if (delivery==="delivery" && !address.trim()) return "أدخل العنوان";
     if (payment==="balance" && balance < dueBeforeBalance) return "رصيدك غير كافٍ للدفع الكامل";
     if (minOrder > 0 && subtotal < minOrder) return `الحد الأدنى للطلب ${minOrder.toFixed(3)} BD`;
-    if (payment==="benefit" && !receiptFile)    return "يجب رفع صورة إيصال الدفع 🧾";
     return null;
   };
 
@@ -166,7 +148,6 @@ export default function Checkout() {
 
       if (!checkRateLimit()) { showToast("انتظر قليلاً قبل إرسال طلب جديد ⏳","warning"); return; }
 
-      const hasReceipt = payment==="benefit" && !!receiptFile;
       const orderNumber = generateOrderNumber();
 
       // تنظيف الـ items قبل الحفظ — Firestore لا يقبل undefined أو قيم غير صالحة
@@ -205,20 +186,11 @@ export default function Checkout() {
         total:         Number(total)         || 0,
         paymentMethod: payment    ?? "cod",
         deliveryType:  delivery   ?? "delivery",
-        hasReceipt,
         status:        "pending",
         stockDeducted: true, // ✅ الكمية تُخصم فوراً وقت الطلب — تمنع بيع نفس القطعة لأكثر من زبون بنفس الوقت
         createdAt:     serverTimestamp(),
       };
       await setDoc(doc(db,"orders",orderNumber), orderData);
-
-      // ✅ الإيصال يُحفظ بمجموعة منفصلة (orderReceipts) — الأدمن فقط يقرأها، عشان ما تنكشف صورة التحويل لأي أحد يعرف رقم الطلب
-      if (hasReceipt && receiptFile) {
-        try {
-          const image = await compressImageToDataUrl(receiptFile);
-          await setDoc(doc(db,"orderReceipts",orderNumber), { image, userId: user?.uid ?? null, createdAt: serverTimestamp() });
-        } catch (e) { console.error("receipt save failed:", e); }
-      }
 
       // ✅ خصم الكمية فوراً من كل منتج بالسلة — best-effort، ما يوقف الطلب لو فشل بند وحد
       // وبعد الخصم، لو الكمية المتبقية وصلت 1 أو أقل، نرسل تنبيه بالإيميل للأدمن
@@ -309,8 +281,6 @@ export default function Checkout() {
   // ✅ إتمام الطلب يحتاج تسجيل دخول — نعرض box فوق نفس الصفحة بدل ما ننقله لصفحة ثانية تلخبطه
   if (!authLoading && !user) return <AuthGateModal />;
 
-  const BENEFIT_IBAN = storeSettings.iban || (import.meta.env.VITE_BENEFIT_IBAN as string);
-
   return (
     <div ref={topRef} style={{ padding:"32px 16px 60px", maxWidth:"1100px", margin:"0 auto", direction:"rtl" }}>
       <h1 className="font-display" style={{ color:"var(--gold)", textAlign:"center", marginBottom:"6px", fontSize:"24px", fontWeight:"800", display:"flex", alignItems:"center", justifyContent:"center", gap:"10px" }}>
@@ -389,68 +359,18 @@ export default function Checkout() {
           {/* معلومات الدفع */}
           <Section title="معلومات الدفع" icon="💳">
             <div style={{ display:"flex", gap:"8px", flexWrap:"wrap", marginBottom:"12px" }}>
-              {(["cod","benefit","balance"] as const).map(p=>{
+              {(["cod","balance"] as const).map(p=>{
                 const disabled = p==="balance" && balance<=0;
                 return (
                   <button key={p} onClick={()=>!disabled&&setPayment(p)} disabled={disabled} className="btn-3d"
                     style={{ flex:1, minWidth:"90px", padding:"11px 8px", borderRadius:"var(--radius)", border:`2px solid ${payment===p?"var(--gold)":"var(--border)"}`, background:payment===p?"var(--gold-dim)":"transparent", color:disabled?"var(--text-muted)":payment===p?"var(--gold)":"var(--text-dim)", cursor:disabled?"not-allowed":"pointer", fontWeight:"700", fontSize:"12px", fontFamily:"inherit", opacity:disabled?0.5:1 }}>
-                    {p==="cod"?"💵 الدفع عند الاستلام":p==="benefit"?"💳 Benefit":`💰 رصيد (${balance.toFixed(3)} BD)`}
+                    {p==="cod"?"💵 الدفع عند الاستلام":`💰 رصيد (${balance.toFixed(3)} BD)`}
                   </button>
                 );
               })}
             </div>
             {payment===null && (
               <p style={{ color:"var(--amber)", fontSize:"12px", textAlign:"center", margin:0, opacity:0.7 }}>👆 اختر طريقة الدفع</p>
-            )}
-
-            {payment==="benefit" && (
-              <div style={{ background:"rgba(0,0,0,0.3)", borderRadius:"var(--radius)", padding:"16px", border:"1px solid var(--gold-border)", textAlign:"center" }}>
-                <p style={{ color:"var(--gold)", fontWeight:"700", marginBottom:"10px", fontSize:"13px" }}>تحويل عبر Benefit</p>
-                {BENEFIT_IBAN ? (
-                  <>
-                    <img src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=BenefitPay:${BENEFIT_IBAN}`} alt="QR" style={{ borderRadius:"10px", marginBottom:"10px", background:"white", padding:"6px" }} />
-                    <p style={{ color:"var(--text-muted)", fontSize:"11px", marginBottom:"6px" }}>أو التحويل عبر IBAN:</p>
-                    <p style={{ color:"white", fontSize:"12px", fontFamily:"monospace", background:"rgba(0,0,0,0.4)", padding:"8px 12px", borderRadius:"8px", userSelect:"all", wordBreak:"break-all" }}>{BENEFIT_IBAN}</p>
-                  </>
-                ) : (
-                  <p style={{ color:"#ef4444", fontSize:"12px" }}>⚠️ IBAN غير مضبوط</p>
-                )}
-
-                {/* رفع إيصال الدفع */}
-                <div style={{ marginTop:"14px", textAlign:"right" }}>
-                  <p style={{ color:"var(--gold)", fontSize:"12px", fontWeight:"700", marginBottom:"8px" }}>
-                    🧾 رفع إيصال الدفع <span style={{ color:"#ef4444" }}>*</span>
-                  </p>
-                  <input ref={fileInputRef} type="file" accept="image/*" onChange={handleReceiptChange} style={{ display:"none" }} />
-
-                  {!receiptPreview ? (
-                    <div onClick={()=>fileInputRef.current?.click()}
-                      style={{ border:"2px dashed var(--gold-border)", borderRadius:"var(--radius)", padding:"20px 16px", textAlign:"center", cursor:"pointer", background:"rgba(203,174,130,0.03)", transition:"var(--transition)" }}
-                      onMouseEnter={e=>(e.currentTarget as HTMLDivElement).style.background="rgba(203,174,130,0.07)"}
-                      onMouseLeave={e=>(e.currentTarget as HTMLDivElement).style.background="rgba(203,174,130,0.03)"}>
-                      <div style={{ fontSize:"28px", marginBottom:"6px" }}>📷</div>
-                      <p style={{ color:"var(--gold)", fontSize:"13px", fontWeight:"600", margin:"0 0 4px" }}>اضغط لرفع صورة الإيصال</p>
-                      <p style={{ color:"var(--text-muted)", fontSize:"11px", margin:0 }}>PNG, JPG حتى 600KB</p>
-                    </div>
-                  ) : (
-                    <div style={{ position:"relative", display:"inline-block", width:"100%" }}>
-                      <img src={receiptPreview} alt="إيصال" style={{ width:"100%", maxHeight:"200px", objectFit:"cover", borderRadius:"var(--radius)", border:"2px solid var(--gold-border)" }} />
-                      <button onClick={()=>{setReceiptFile(null);setReceiptPreview(null);if(fileInputRef.current)fileInputRef.current.value="";}} className="btn-3d"
-                        style={{ position:"absolute", top:"8px", left:"8px", background:"rgba(0,0,0,0.7)", border:"1px solid #ef4444", color:"#ef4444", borderRadius:"50%", width:"28px", height:"28px", cursor:"pointer", fontSize:"14px", display:"flex", alignItems:"center", justifyContent:"center" }}>
-                        ✕
-                      </button>
-                      <div onClick={()=>fileInputRef.current?.click()}
-                        style={{ position:"absolute", top:"8px", right:"8px", background:"rgba(0,0,0,0.7)", border:"1px solid var(--gold)", color:"var(--gold)", borderRadius:"8px", padding:"4px 8px", cursor:"pointer", fontSize:"10px", fontWeight:"700" }}>
-                        تغيير
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <p style={{ color:"var(--amber)", fontSize:"11px", marginTop:"10px", textAlign:"right" }}>
-                  بعد التحويل ارفع الإيصال هنا — سيصل مع الطلب للمتجر تلقائياً ✅
-                </p>
-              </div>
             )}
 
             {/* استخدام الرصيد */}
@@ -492,7 +412,7 @@ export default function Checkout() {
           </button>
 
           <p style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:"6px", color:"var(--text-muted)", fontSize:"11px", marginTop:"14px" }}>
-            <img src={securePaymentIcon} alt="" style={{ width:"14px", height:"14px", objectFit:"contain", filter:"invert(1)" }} /> جميع المعاملات آمنة ومشفرة
+            <img src={securePaymentIcon} alt="" style={{ width:"14px", height:"14px", objectFit:"contain", filter:"invert(1)" }} /> بياناتك محفوظة بأمان
           </p>
         </div>
 
