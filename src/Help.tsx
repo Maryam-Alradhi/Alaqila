@@ -90,7 +90,7 @@ export default function Help() {
               )}
 
               {section.note && (
-                <p style={{ color: "var(--amber)", background: "rgba(245,158,11,0.06)", border: "1px solid rgba(245,158,11,0.25)", borderRadius: "var(--radius-sm)", padding: "10px 14px", fontSize: "13px", lineHeight: "1.8", margin: section.action ? "0 0 14px" : 0 }}>
+                <p style={{ color: "var(--amber)", background: "rgba(203,174,130,0.06)", border: "1px solid rgba(203,174,130,0.25)", borderRadius: "var(--radius-sm)", padding: "10px 14px", fontSize: "13px", lineHeight: "1.8", margin: section.action ? "0 0 14px" : 0 }}>
                   {section.note}
                 </p>
               )}

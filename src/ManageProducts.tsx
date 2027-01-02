@@ -10,13 +10,14 @@ import { getActiveDiscount, getDiscountedPrice } from "./pricing";
 import { getCoverMedia } from "./media";
 import { sendEmail, genericEmailConfigured, SITE_URL } from "./notify";
 import { wrapTextEmailHtml } from "./emailTemplates";
+import { loadStoreSettings } from "./useStoreSettings";
 
 const CATEGORIES = [
   { value: "rings",    label: "💍 خواتم" },
   { value: "necklace", label: "⛓️ سلاسل" },
   { value: "bracelet", label: "💫 أساور" },
   { value: "misbaha",  label: "📿 مسابيح" },
-  { value: "other",    label: "✨ أخرى" },
+  { value: "other",    label: "✦ أخرى" },
 ];
 
 export type CustomField = { label: string; required: boolean };
@@ -62,6 +63,16 @@ export default function ManageProducts() {
   const [catFilter, setCatFilter] = useState("all");
   const [stockFilter, setStockFilter] = useState("all");
   const { showToast } = useToast();
+  const [categories, setCategories] = useState(CATEGORIES);
+
+  // ✅ الأقسام اللي تضيفينها من "إعدادات المتجر" تطلع هنا وتقدرين تحطين فيها منتجات
+  useEffect(() => {
+    loadStoreSettings(true).then(s => {
+      const extra = (s.categories || []).filter((c: any) => !CATEGORIES.some(x => x.value === c.value))
+        .map((c: any) => ({ value: c.value, label: `${c.icon || "🏷️"} ${c.label}` }));
+      setCategories([...CATEGORIES, ...extra]);
+    });
+  }, []);
 
   const load = async () => {
     try {
@@ -241,7 +252,7 @@ export default function ManageProducts() {
         <select value={catFilter} onChange={e => setCatFilter(e.target.value)}
           className="inp" style={{ width:"auto", paddingLeft:"10px" }}>
           <option value="all">كل الأقسام</option>
-          {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+          {categories.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
         </select>
         <button onClick={openAdd} className="btn-gold" style={{ padding:"9px 18px", fontSize:"13px", whiteSpace:"nowrap" }}>
           + إضافة منتج
@@ -257,11 +268,11 @@ export default function ManageProducts() {
         {[
           { label:"الكل",         val: products.length,                                                              c:"var(--gold)",  filter:"all"      },
           { label:"نفذ المخزون", val: products.filter(p=>totalStock(p)===0).length,                                  c:"#ef4444",      filter:"soldout"  },
-          { label:"مخزون منخفض", val: products.filter(p=>{const s=totalStock(p);return s>0&&s<=3}).length,           c:"#f59e0b",      filter:"low"      },
+          { label:"مخزون منخفض", val: products.filter(p=>{const s=totalStock(p);return s>0&&s<=3}).length,           c:"#CBAE82",      filter:"low"      },
           { label:"متوفر",        val: products.filter(p=>totalStock(p)>3).length,                                   c:"#22c55e",      filter:"instock"  },
         ].map(s => (
           <div key={s.label} onClick={() => setStockFilter(sf => sf===s.filter?"all":s.filter)}
-            style={{ background:stockFilter===s.filter?"rgba(212,175,55,0.08)":"var(--bg-card)", border:`1px solid ${stockFilter===s.filter?"var(--gold-border)":"var(--border)"}`, borderRadius:"var(--radius-sm)", padding:"8px 14px", display:"flex", gap:"6px", alignItems:"baseline", cursor:"pointer", transition:"var(--transition)" }}>
+            style={{ background:stockFilter===s.filter?"rgba(203,174,130,0.08)":"var(--bg-card)", border:`1px solid ${stockFilter===s.filter?"var(--gold-border)":"var(--border)"}`, borderRadius:"var(--radius-sm)", padding:"8px 14px", display:"flex", gap:"6px", alignItems:"baseline", cursor:"pointer", transition:"var(--transition)" }}>
             <span style={{ color:s.c, fontWeight:"800", fontSize:"16px" }}>{s.val}</span>
             <span style={{ color:"var(--text-muted)", fontSize:"11px" }}>{s.label}</span>
           </div>
@@ -285,16 +296,16 @@ export default function ManageProducts() {
               <div style={{ position:"relative" }}>
                 {(() => {
                   const cover = getCoverMedia(p);
-                  if (!cover) return <div style={{ width:"100%", height:"150px", background:"#1a1a2a", display:"flex", alignItems:"center", justifyContent:"center", color:"#444" }}>لا صورة</div>;
+                  if (!cover) return <div style={{ width:"100%", height:"150px", background:"var(--bg-elevated)", display:"flex", alignItems:"center", justifyContent:"center", color:"var(--text-muted)" }}>لا صورة</div>;
                   return cover.type === "video"
                     ? <video src={cover.src} autoPlay muted loop playsInline preload="metadata" style={{ width:"100%", height:"150px", objectFit:"cover" }} />
                     : <img src={cover.src} alt={p.name} loading="lazy" style={{ width:"100%", height:"150px", objectFit:"cover" }} />;
                 })()}
                 <div style={{ position:"absolute", top:"6px", left:"6px", display:"flex", flexDirection:"column", gap:"3px" }}>
                   {soldOut  && <span style={{ background:"rgba(239,68,68,0.9)",  color:"white",  padding:"2px 7px", borderRadius:"5px", fontSize:"9px", fontWeight:"800" }}>نفذ</span>}
-                  {lowStock && <span style={{ background:"rgba(245,158,11,0.9)", color:"#000",   padding:"2px 7px", borderRadius:"5px", fontSize:"9px", fontWeight:"800" }}>⚠️ {stock}</span>}
+                  {lowStock && <span style={{ background:"rgba(203,174,130,0.9)", color:"#000",   padding:"2px 7px", borderRadius:"5px", fontSize:"9px", fontWeight:"800" }}>⚠️ {stock}</span>}
                   {p.isNew  && <span style={{ background:"rgba(34,197,94,0.9)",  color:"white",  padding:"2px 7px", borderRadius:"5px", fontSize:"9px", fontWeight:"800" }}>جديد</span>}
-                  {p.isFeatured && <span style={{ background:"rgba(212,175,55,0.9)", color:"#000", padding:"2px 7px", borderRadius:"5px", fontSize:"9px", fontWeight:"800" }}>⭐</span>}
+                  {p.isFeatured && <span style={{ background:"rgba(203,174,130,0.9)", color:"#000", padding:"2px 7px", borderRadius:"5px", fontSize:"9px", fontWeight:"800" }}>★</span>}
                 </div>
                 {getActiveDiscount(p) > 0 && (
                   <div style={{ position:"absolute", top:"6px", right:"6px", background:"rgba(239,68,68,0.9)", color:"white", padding:"2px 8px", borderRadius:"5px", fontSize:"9px", fontWeight:"800" }}>
@@ -313,13 +324,13 @@ export default function ManageProducts() {
                       </>
                     ) : `${p.price} BD`}
                   </p>
-                  <span style={{ color: p.customizable?"#D4AF37":soldOut?"#ef4444":lowStock?"#f59e0b":"#22c55e", fontSize:"10px", fontWeight:"700" }}>
+                  <span style={{ color: p.customizable?"var(--gold)":soldOut?"#ef4444":lowStock?"#CBAE82":"#22c55e", fontSize:"10px", fontWeight:"700" }}>
                     {p.customizable?"🎨 حسب الطلب":soldOut?"نفذ":lowStock?`⚠️ ${stock}`:`✅ ${stock}`}
                   </span>
                 </div>
                 <div style={{ display:"flex", gap:"5px" }}>
                   <button onClick={() => openEdit(p)} className="btn-3d"
-                    style={{ flex:1, padding:"6px", background:"rgba(212,175,55,0.1)", color:"var(--gold)", border:"1px solid var(--gold-border)", borderRadius:"7px", cursor:"pointer", fontSize:"11px", fontWeight:"700" }}>
+                    style={{ flex:1, padding:"6px", background:"rgba(203,174,130,0.1)", color:"var(--gold)", border:"1px solid var(--gold-border)", borderRadius:"7px", cursor:"pointer", fontSize:"11px", fontWeight:"700" }}>
                     ✏️ تعديل
                   </button>
                   <button onClick={() => handleDelete(p.id, p.name)} className="btn-3d"
@@ -340,7 +351,7 @@ export default function ManageProducts() {
             style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(10px)", zIndex:500 }} />
           <div style={{ position:"fixed", inset:0, zIndex:501, overflowY:"auto", padding:"40px 16px" }}>
             <div onClick={e => e.stopPropagation()}
-              style={{ background:"#0a0d1a", border:"1px solid rgba(212,175,55,0.25)", borderRadius:"22px", padding:"28px 24px", width:"100%", maxWidth:"560px", margin:"0 auto", direction:"rtl", boxShadow:"0 32px 80px rgba(0,0,0,0.8)" }}>
+              style={{ background:"var(--bg-2)", border:"1px solid rgba(203,174,130,0.25)", borderRadius:"22px", padding:"28px 24px", width:"100%", maxWidth:"560px", margin:"0 auto", direction:"rtl", boxShadow:"0 32px 80px rgba(0,0,0,0.8)" }}>
 
               <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:"22px" }}>
                 <h3 style={{ color:"var(--gold)", margin:0, fontSize:"16px", fontWeight:"800" }}>
@@ -380,8 +391,8 @@ export default function ManageProducts() {
 
                 <div>
                   <label style={lbl}>الفئة / القسم</label>
-                  <select value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))} className="inp" style={{ background:"#0B0F1A" }}>
-                    {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+                  <select value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))} className="inp" style={{ background:"var(--bg)" }}>
+                    {categories.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
                   </select>
                 </div>
 
@@ -407,7 +418,7 @@ export default function ManageProducts() {
                       ))}
                     </div>
                     <button onClick={() => setForm(f => ({ ...f, necklaceTypes: [...f.necklaceTypes, { name:"", price:"" }] }))} className="btn-3d"
-                      style={{ marginTop:"8px", padding:"8px 14px", background:"rgba(184,150,46,0.08)", color:"var(--gold)", border:"1px solid var(--gold-border)", borderRadius:"8px", cursor:"pointer", fontSize:"12px", fontWeight:"700" }}>
+                      style={{ marginTop:"8px", padding:"8px 14px", background:"rgba(203,174,130,0.08)", color:"var(--gold)", border:"1px solid var(--gold-border)", borderRadius:"8px", cursor:"pointer", fontSize:"12px", fontWeight:"700" }}>
                       + إضافة نوع سلسلة
                     </button>
                   </div>
@@ -437,13 +448,13 @@ export default function ManageProducts() {
                           )}
                           <input value={url}
                             onChange={e => setForm(f => ({ ...f, images: f.images.map((v, idx) => idx === i ? e.target.value : v) }))}
-                            placeholder="https://..." className="inp" style={{ flex:1, borderColor: pageLinkWarning ? "#f59e0b" : undefined }} dir="ltr" />
+                            placeholder="https://..." className="inp" style={{ flex:1, borderColor: pageLinkWarning ? "#CBAE82" : undefined }} dir="ltr" />
                           {i === 0 && <span style={{ background:"var(--gold-dim)", color:"var(--gold)", fontSize:"10px", fontWeight:"700", padding:"4px 8px", borderRadius:"6px", whiteSpace:"nowrap" }}>غلاف</span>}
                           <button onClick={() => setForm(f => ({ ...f, images: f.images.length > 1 ? f.images.filter((_, idx) => idx !== i) : [""] }))} className="btn-3d"
                             style={{ background:"rgba(239,68,68,0.08)", color:"#ef4444", border:"1px solid rgba(239,68,68,0.25)", borderRadius:"7px", cursor:"pointer", fontSize:"12px", padding:"8px 10px", flexShrink:0 }}>🗑️</button>
                         </div>
                         {pageLinkWarning && (
-                          <p style={{ color:"#f59e0b", fontSize:"11px", margin:"4px 0 0 48px" }}>
+                          <p style={{ color:"#CBAE82", fontSize:"11px", margin:"4px 0 0 48px" }}>
                             ⚠️ هذا رابط صفحة العرض مو رابط الصورة المباشر — {pageLinkWarning}
                           </p>
                         )}
@@ -451,7 +462,7 @@ export default function ManageProducts() {
                     );})}
                   </div>
                   <button onClick={() => setForm(f => ({ ...f, images: [...f.images, ""] }))} className="btn-3d"
-                    style={{ marginTop:"8px", padding:"8px 14px", background:"rgba(184,150,46,0.08)", color:"var(--gold)", border:"1px solid var(--gold-border)", borderRadius:"8px", cursor:"pointer", fontSize:"12px", fontWeight:"700" }}>
+                    style={{ marginTop:"8px", padding:"8px 14px", background:"rgba(203,174,130,0.08)", color:"var(--gold)", border:"1px solid var(--gold-border)", borderRadius:"8px", cursor:"pointer", fontSize:"12px", fontWeight:"700" }}>
                     + إضافة رابط صورة
                   </button>
                 </div>
@@ -485,8 +496,8 @@ export default function ManageProducts() {
                   <label style={lbl}>علامات المنتج</label>
                   <div style={{ display:"flex", gap:"10px", flexWrap:"wrap", marginTop:"6px" }}>
                     {[
-                      { key:"isNew", label:"✨ منتج جديد" },
-                      { key:"isFeatured", label:"⭐ مميز" },
+                      { key:"isNew", label:"✦ منتج جديد" },
+                      { key:"isFeatured", label:"★ مميز" },
                     ].map(badge => (
                       <button key={badge.key} className="btn-3d"
                         onClick={() => setForm(f => ({ ...f, [badge.key]: !(f as any)[badge.key] }))}
@@ -520,7 +531,7 @@ export default function ManageProducts() {
                   <input type="number" min="0" inputMode="numeric" value={form.quantity} onFocus={e => e.target.select()} onChange={e => setForm(f => ({ ...f, quantity: e.target.value }))} className="inp" dir="ltr" />
                 </div>
 
-                <p style={{ color:"var(--text-muted)", fontSize:"11px", background:"rgba(184,150,46,0.04)", border:"1px solid var(--gold-border)", borderRadius:"var(--radius-sm)", padding:"10px 12px" }}>
+                <p style={{ color:"var(--text-muted)", fontSize:"11px", background:"rgba(203,174,130,0.04)", border:"1px solid var(--gold-border)", borderRadius:"var(--radius-sm)", padding:"10px 12px" }}>
                   💡 خدمة صياغة حسب الطلب (النقش والصور المخصصة) تُدار الآن من قسم <strong style={{ color:"var(--gold)" }}>🎨 الصياغة حسب الطلب</strong> في القائمة الجانبية.
                 </p>
               </div>
@@ -528,7 +539,7 @@ export default function ManageProducts() {
               <div style={{ display:"flex", gap:"10px", marginTop:"22px" }}>
                 <button onClick={handleSave} disabled={saving} className="btn-gold"
                   style={{ flex:1, padding:"13px", fontSize:"14px", opacity:saving?0.6:1, cursor:saving?"not-allowed":"pointer" }}>
-                  {saving ? "جاري الحفظ..." : editId ? "💾 حفظ التعديلات" : "✨ إضافة المنتج"}
+                  {saving ? "جاري الحفظ..." : editId ? "💾 حفظ التعديلات" : "✦ إضافة المنتج"}
                 </button>
                 <button onClick={() => setShowForm(false)} className="btn-ghost" style={{ padding:"13px 20px" }}>إلغاء</button>
               </div>

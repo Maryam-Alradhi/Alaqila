@@ -171,12 +171,12 @@ export default function Login() {
 
           <button onClick={() => navigate("/shop")} className="btn-3d"
             style={{
-              marginTop: "10px", padding: "18px 52px", background: "linear-gradient(135deg,#D4AF37,#9a7e22)",
+              marginTop: "10px", padding: "18px 52px", background: "var(--gold-gradient)",
               color: "#000", border: "none", borderRadius: "999px", fontWeight: "800", fontSize: "16px",
               cursor: "pointer", letterSpacing: "0.02em",
               display: "flex", alignItems: "center", gap: "10px",
             }}>
-            ابدأ التسوق ✨
+            ابدأ التسوق ✦
           </button>
 
           {/* ── Trust badges ── */}
@@ -254,7 +254,7 @@ export default function Login() {
         {/* ── Form panel (renders on the left in RTL) ── */}
         <div style={{ flex: "1 1 420px", display: "flex", alignItems: "center", justifyContent: "center", padding: "40px 24px", position: "relative" }}>
           <div style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "hidden" }}>
-            <div style={{ position: "absolute", top: "-15%", left: "-15%", width: "380px", height: "380px", borderRadius: "50%", background: "radial-gradient(circle, rgba(212,175,55,0.06) 0%, transparent 70%)" }} />
+            <div style={{ position: "absolute", top: "-15%", left: "-15%", width: "380px", height: "380px", borderRadius: "50%", background: "radial-gradient(circle, rgba(203,174,130,0.06) 0%, transparent 70%)" }} />
           </div>
 
           <div className="animate-scaleIn" style={{ width: "100%", maxWidth: "420px", position: "relative", zIndex: 1 }}>
@@ -266,7 +266,7 @@ export default function Login() {
             </button>
 
             <h2 className="font-display gold-shimmer" style={{ fontSize: "26px", fontWeight: "800", margin: "0 0 6px" }}>
-              ✨ {mode === "login" ? "مرحباً بعودتك" : "إنشاء حساب جديد"}
+              ✦ {mode === "login" ? "مرحباً بعودتك" : "إنشاء حساب جديد"}
             </h2>
             <p style={{ color: "var(--text-muted)", fontSize: "13px", marginBottom: "22px" }}>
               {mode === "login" ? "سجّل دخولك للوصول لحسابك ومتابعة طلباتك" : "انضم إلى عائلة العقيلة"}
@@ -325,7 +325,7 @@ export default function Login() {
 
             {/* Submit */}
             <button onClick={handleSubmit} disabled={loading} className={loading ? "" : "btn-3d"}
-              style={{ width: "100%", padding: "14px", background: loading ? "rgba(212,175,55,0.4)" : "linear-gradient(135deg,#D4AF37,#b8942a)", color: "#000", border: "none", borderRadius: "var(--radius)", fontWeight: "800", fontSize: "15px", cursor: loading ? "not-allowed" : "pointer", boxShadow: loading ? "none" : "0 4px 20px rgba(212,175,55,0.3)", marginBottom: "18px", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}>
+              style={{ width: "100%", padding: "14px", background: loading ? "rgba(203,174,130,0.4)" : "var(--gold-gradient)", color: "#000", border: "none", borderRadius: "var(--radius)", fontWeight: "800", fontSize: "15px", cursor: loading ? "not-allowed" : "pointer", boxShadow: loading ? "none" : "0 4px 20px rgba(203,174,130,0.3)", marginBottom: "18px", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}>
               {loading
                 ? <span className="animate-pulse">جاري التحميل...</span>
                 : (mode === "login"

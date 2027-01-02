@@ -1,11 +1,11 @@
 import { useNavigate } from "react-router-dom";
 import whatsappIcon from "./assets/icons/whatsapp.png";
 import instagramIcon from "./assets/icons/instagram.png";
-
-const WA = import.meta.env.VITE_WHATSAPP_NUMBER;
+import { useWhatsappNumber } from "./useStoreSettings";
 
 export default function Footer() {
   const navigate = useNavigate();
+  const WA = useWhatsappNumber();
 
   return (
     <footer style={{
@@ -43,7 +43,8 @@ export default function Footer() {
               { label: "الرئيسية", path: "/" },
               { label: "المتجر", path: "/shop" },
               { label: "عن العقيلة", path: "/about" },
-              { label: "تتبع طلب", path: "/track" },
+              { label: "طلباتي", path: "/orders" },
+              { label: "تتبع الطلب", path: "/track" },
               { label: "المساعدة", path: "/help" },
             ].map(({ label, path }) => (
               <div

@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { collection, getDocs, doc, updateDoc, deleteDoc, query, orderBy } from "firebase/firestore";
+import { collection, onSnapshot, doc, updateDoc, deleteDoc, query, orderBy } from "firebase/firestore";
 import { db } from "./firebase";
 import { useToast } from "./Toast";
 
 const statusLabels: Record<string, string> = { pending: "قيد المراجعة", approved: "موافَق عليه", rejected: "مرفوض" };
-const statusColors: Record<string, string> = { pending: "#f59e0b", approved: "#22c55e", rejected: "#ef4444" };
+const statusColors: Record<string, string> = { pending: "#CBAE82", approved: "#22c55e", rejected: "#ef4444" };
 
 export default function ReturnRequestsManager() {
   const { showToast } = useToast();
@@ -12,22 +12,18 @@ export default function ReturnRequestsManager() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<"all" | "pending" | "approved" | "rejected">("pending");
 
-  const load = async () => {
-    try {
-      setLoading(true);
-      const snap = await getDocs(query(collection(db, "returnRequests"), orderBy("createdAt", "desc")));
+  // ✅ تحديث لحظي: طلب الإرجاع الجديد يطلع للأدمن فوراً بدون زر تحديث
+  useEffect(() => {
+    return onSnapshot(query(collection(db, "returnRequests"), orderBy("createdAt", "desc")), (snap) => {
       setRequests(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-    } catch { showToast("خطأ في التحميل", "error"); }
-    finally { setLoading(false); }
-  };
-
-  useEffect(() => { load(); }, []);
+      setLoading(false);
+    }, () => { showToast("خطأ في التحميل", "error"); setLoading(false); });
+  }, []);
 
   const setStatus = async (id: string, status: "approved" | "rejected") => {
     if (status === "rejected" && !window.confirm("رفض طلب الإرجاع؟")) return;
     try {
       await updateDoc(doc(db, "returnRequests", id), { status });
-      setRequests(prev => prev.map(r => r.id === id ? { ...r, status } : r));
       if (status === "approved") {
         showToast("تمت الموافقة ✅ — تواصلي مع العميل يدوياً لإتمام الترتيب", "success");
       } else {
@@ -40,7 +36,6 @@ export default function ReturnRequestsManager() {
     if (!window.confirm("حذف هذا الطلب نهائياً؟")) return;
     try {
       await deleteDoc(doc(db, "returnRequests", id));
-      setRequests(prev => prev.filter(r => r.id !== id));
       showToast("تم الحذف", "info");
     } catch { showToast("فشل الحذف", "error"); }
   };
@@ -60,8 +55,6 @@ export default function ReturnRequestsManager() {
             {f === "pending" && pendingCount > 0 && ` (${pendingCount})`}
           </button>
         ))}
-        <button onClick={load} className="btn-3d"
-          style={{ padding: "8px 14px", background: "transparent", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", color: "var(--text-muted)", cursor: "pointer" }}>🔄</button>
       </div>
 
       {filtered.length === 0 ? (
@@ -93,7 +86,7 @@ export default function ReturnRequestsManager() {
                 )}
                 {r.status !== "rejected" && (
                   <button onClick={() => setStatus(r.id, "rejected")} className="btn-3d"
-                    style={{ padding: "6px 14px", background: "rgba(245,158,11,0.1)", color: "#f59e0b", border: "1px solid rgba(245,158,11,0.3)", borderRadius: "8px", cursor: "pointer", fontSize: "12px", fontWeight: "700" }}>
+                    style={{ padding: "6px 14px", background: "rgba(203,174,130,0.1)", color: "#CBAE82", border: "1px solid rgba(203,174,130,0.3)", borderRadius: "8px", cursor: "pointer", fontSize: "12px", fontWeight: "700" }}>
                     🚫 رفض
                   </button>
                 )}

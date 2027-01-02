@@ -5,9 +5,11 @@ import fastDeliveryIcon from "./assets/icons/fast-delivery.png";
 import uniqueDesignsIcon from "./assets/icons/unique-designs.png";
 import qualityIcon from "./assets/icons/quality.png";
 import whatsappIcon from "./assets/icons/whatsapp.png";
+import { useWhatsappNumber } from "./useStoreSettings";
 
 export default function About() {
   const navigate = useNavigate();
+  const whatsapp = useWhatsappNumber();
 
   const features = [
     { icon: customerServiceIcon, title: "خدمة عملاء مميزة", desc: "نحن هنا لخدمتك على مدار الساعة" },
@@ -19,7 +21,7 @@ export default function About() {
   const stats = [
     { icon: "👥", value: "+10K", label: "عميل سعيد" },
     { icon: "🎁", value: "+5K",  label: "منتج فاخر" },
-    { icon: "⭐", value: "98%",  label: "رضا العملاء" },
+    { icon: "✦", value: "98%",  label: "رضا العملاء" },
     { icon: qualityIcon, value: "4.8",  label: "تقييم المتجر" },
   ];
 
@@ -51,7 +53,7 @@ export default function About() {
             نجلب لك أرقى القطع المختارة بعناية لتُكمل أناقتك
           </p>
           <button onClick={() => navigate("/shop")} className="btn-gold">
-            تصفح المتجر ✨
+            تصفح المتجر ✦
           </button>
         </div>
       </div>
@@ -102,7 +104,7 @@ export default function About() {
       {/* Story + contact */}
       <div style={{ margin: "0 auto 80px", maxWidth: "720px", padding: "0 20px" }}>
         <div style={{
-          background: "linear-gradient(135deg, var(--bg-card), #141824)",
+          background: "linear-gradient(135deg, var(--bg-card), var(--bg-elevated))",
           border: "1px solid var(--gold-border)",
           borderRadius: "var(--radius-lg)",
           padding: "46px 34px",
@@ -111,14 +113,14 @@ export default function About() {
           position: "relative",
         }}>
           <div style={{ position: "absolute", top: 0, left: "50%", transform: "translateX(-50%)", width: "60%", height: "1px", background: "linear-gradient(90deg,transparent,var(--gold),transparent)" }} />
-          <h2 className="font-display" style={{ color: "var(--gold)", fontSize: "22px", margin: "0 0 18px", fontWeight: "600" }}>قصتنا ✨</h2>
+          <h2 className="font-display" style={{ color: "var(--gold)", fontSize: "22px", margin: "0 0 18px", fontWeight: "600" }}>قصتنا ✦</h2>
           <p style={{ color: "var(--text-dim)", fontSize: "14px", lineHeight: "2", margin: "0 0 26px" }}>
             بدأت العقيلة من شغف حقيقي بالجمال والأناقة. نؤمن بأن كل تفصيلة صغيرة تفرق —
             من اختيار القطعة الأولى إلى لحظة وصولها لك.
             هدفنا أن نجعل كل شخص يشعر بالثقة والتميز.
           </p>
           <a
-            href={`https://wa.me/${import.meta.env.VITE_WHATSAPP_NUMBER}`}
+            href={`https://wa.me/${whatsapp}`}
             target="_blank"
             rel="noreferrer"
             style={{

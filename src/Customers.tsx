@@ -74,7 +74,7 @@ export default function Customers() {
         {[
           { label:"إجمالي العملاء", val:customers.length, icon:"👥", c:"#3b82f6" },
           { label:"طلبوا مسبقاً", val:customers.filter(c=>c.orderCount>0).length, icon:"🛒", c:"#22c55e" },
-          { label:"إجمالي الرصيد", val:customers.reduce((s,c)=>s+(c.balance||0),0).toFixed(3)+" BD", icon:"💰", c:"#D4AF37" },
+          { label:"إجمالي الرصيد", val:customers.reduce((s,c)=>s+(c.balance||0),0).toFixed(3)+" BD", icon:"💰", c:"#CBAE82" },
         ].map(s => (
           <div key={s.label} style={{ background:"var(--bg-card)", border:`1px solid ${s.c}22`, borderRadius:"var(--radius)", padding:"14px", textAlign:"center" }}>
             <div style={{ fontSize:"22px" }}>{s.icon}</div>
@@ -93,7 +93,7 @@ export default function Customers() {
             <div key={c.id} className="card" style={{ padding:"14px 16px" }}>
               <div style={{ display:"flex", gap:"12px", alignItems:"center", flexWrap:"wrap" }}>
                 {/* Avatar */}
-                <div style={{ width:"40px", height:"40px", borderRadius:"50%", background:"linear-gradient(135deg,#D4AF37,#a07020)", display:"flex", alignItems:"center", justifyContent:"center", fontSize:"16px", fontWeight:"900", color:"#000", flexShrink:0 }}>
+                <div style={{ width:"40px", height:"40px", borderRadius:"50%", background:"var(--gold-gradient)", display:"flex", alignItems:"center", justifyContent:"center", fontSize:"16px", fontWeight:"900", color:"#000", flexShrink:0 }}>
                   {(c.name||c.email||"؟")[0].toUpperCase()}
                 </div>
                 {/* Info */}
@@ -135,7 +135,7 @@ export default function Customers() {
             <div onClick={e => e.stopPropagation()} className="animate-scaleIn"
               style={{ background:"var(--bg-2)", border:"1px solid var(--gold-border)", borderRadius:"24px", padding:"28px", width:"100%", maxWidth:"380px", margin:"0 auto", direction:"rtl", boxShadow:"0 24px 60px rgba(0,0,0,0.7)" }}>
               <div style={{ textAlign:"center", marginBottom:"20px" }}>
-                <div style={{ width:"50px", height:"50px", borderRadius:"50%", background:"linear-gradient(135deg,#D4AF37,#a07020)", display:"flex", alignItems:"center", justifyContent:"center", fontSize:"20px", fontWeight:"900", color:"#000", margin:"0 auto 12px" }}>
+                <div style={{ width:"50px", height:"50px", borderRadius:"50%", background:"var(--gold-gradient)", display:"flex", alignItems:"center", justifyContent:"center", fontSize:"20px", fontWeight:"900", color:"#000", margin:"0 auto 12px" }}>
                   {(selected.name||"؟")[0].toUpperCase()}
                 </div>
                 <h3 style={{ color:"var(--text)", fontSize:"16px", margin:0 }}>{selected.name}</h3>

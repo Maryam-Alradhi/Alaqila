@@ -84,7 +84,7 @@ export default function AuthGateModal() {
           </button>
 
           <h2 className="font-display gold-shimmer" style={{ fontSize:"22px", fontWeight:"800", margin:"0 0 6px" }}>
-            ✨ سجّلي دخولك لإتمام طلبك
+            ✦ سجّلي دخولك لإتمام طلبك
           </h2>
           <p style={{ color:"var(--text-muted)", fontSize:"13px", marginBottom:"20px" }}>
             عشان تقدرين تتابعين طلبك بسهولة من "طلباتي" لاحقاً
@@ -140,7 +140,7 @@ export default function AuthGateModal() {
           )}
 
           <button onClick={handleSubmit} disabled={loading} className={loading ? "" : "btn-3d"}
-            style={{ width:"100%", padding:"14px", background: loading ? "rgba(212,175,55,0.4)" : "linear-gradient(135deg,#D4AF37,#b8942a)", color:"#000", border:"none", borderRadius:"var(--radius)", fontWeight:"800", fontSize:"15px", cursor: loading ? "not-allowed" : "pointer", boxShadow: loading ? "none" : "0 4px 20px rgba(212,175,55,0.3)", marginBottom:"16px", display:"flex", alignItems:"center", justifyContent:"center", gap:"8px" }}>
+            style={{ width:"100%", padding:"14px", background: loading ? "rgba(203,174,130,0.4)" : "var(--gold-gradient)", color:"#000", border:"none", borderRadius:"var(--radius)", fontWeight:"800", fontSize:"15px", cursor: loading ? "not-allowed" : "pointer", boxShadow: loading ? "none" : "0 4px 20px rgba(203,174,130,0.3)", marginBottom:"16px", display:"flex", alignItems:"center", justifyContent:"center", gap:"8px" }}>
             {loading
               ? <span className="animate-pulse">جاري التحميل...</span>
               : (mode === "login"

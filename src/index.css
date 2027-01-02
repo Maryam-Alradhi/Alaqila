@@ -1,28 +1,33 @@
 :root {
-  /* ── Luxury Gold Palette ── */
-  --gold: #B8962E;
-  --gold-light: #B8962E;
-  --gold-dim: rgba(184,150,46,0.12);
-  --gold-border: rgba(184,150,46,0.22);
-  --bg: #080808;
-  --bg-2: #0e0e0e;
-  --bg-card: #111111;
-  --bg-input: rgba(255,255,255,0.03);
-  --border: rgba(255,255,255,0.06);
-  --border-hover: rgba(184,150,46,0.3);
+  /* ── لوحة ألوان العقيلة الموحّدة: ذهبي واحد + أسود دافئ ── */
+  --gold: #CBAE82;
+  --gold-light: #E2CCA0;
+  --gold-dark: #93744C;
+  --gold-gradient: linear-gradient(135deg, #E2CCA0 0%, #CBAE82 55%, #A98C62 100%);
+  --on-gold: #14110a;
+  --gold-dim: rgba(203,174,130,0.12);
+  --gold-border: rgba(203,174,130,0.24);
+  --bg: #0A0A0A;
+  --bg-2: #0F0F0F;
+  --bg-card: #131312;
+  --bg-elevated: #1B1A17;
+  --bg-input: rgba(255,255,255,0.035);
+  --border: rgba(255,255,255,0.08);
+  --border-strong: rgba(255,255,255,0.14);
+  --border-hover: rgba(203,174,130,0.34);
   --text: #EDE8DF;
-  --text-muted: #6B6355;
-  --text-dim: #A89880;
+  --text-dim: #B7AB95;
+  --text-muted: #8F8574;
   --green: #22c55e;
   --red: #ef4444;
   --blue: #3b82f6;
   --purple: #8b5cf6;
-  --amber: #B8962E;
+  --amber: #CBAE82;
   --cream: #C9B99A;
   --radius: 12px;
   --radius-sm: 8px;
   --radius-lg: 18px;
-  --shadow-gold: 0 0 40px rgba(184,150,46,0.1);
+  --shadow-gold: 0 0 40px rgba(203,174,130,0.1);
   --shadow-card: 0 8px 32px rgba(0,0,0,0.6);
   --transition: all 0.25s cubic-bezier(0.4,0,0.2,1);
   --font-display: 'Reem Kufi', 'El Messiri', 'Cairo', sans-serif;
@@ -35,7 +40,7 @@
 html { scroll-behavior: smooth; }
 
 body {
-  background: #080808;
+  background: var(--bg);
   color: var(--text);
   font-family: 'Cairo', 'Tajawal', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -53,7 +58,7 @@ input, button, textarea, select {
 ::-webkit-scrollbar { width: 5px; height: 5px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: #2a2010; border-radius: 99px; }
-::-webkit-scrollbar-thumb:hover { background: #B8962E44; }
+::-webkit-scrollbar-thumb:hover { background: rgba(203,174,130,0.27); }
 
 /* ── Global animations ── */
 @keyframes fadeIn {
@@ -84,8 +89,8 @@ input, button, textarea, select {
   to { transform: rotate(360deg); }
 }
 @keyframes goldGlow {
-  0%, 100% { box-shadow: 0 0 20px rgba(184,150,46,0.12); }
-  50%       { box-shadow: 0 0 40px rgba(184,150,46,0.28); }
+  0%, 100% { box-shadow: 0 0 20px rgba(203,174,130,0.12); }
+  50%       { box-shadow: 0 0 40px rgba(203,174,130,0.28); }
 }
 @keyframes float {
   0%, 100% { transform: translateY(0px); }
@@ -117,7 +122,7 @@ input, button, textarea, select {
 
 /* ── Gold shimmer text ── */
 .gold-shimmer {
-  background: linear-gradient(90deg, #8a6e1a 0%, #B8962E 35%, #C9B99A 50%, #B8962E 65%, #8a6e1a 100%);
+  background: linear-gradient(90deg, #A98C62 0%, #CBAE82 35%, #F3E8CF 50%, #CBAE82 65%, #A98C62 100%);
   background-size: 200% auto;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -127,7 +132,7 @@ input, button, textarea, select {
 
 /* ── Glass card ── */
 .glass {
-  background: rgba(13,17,32,0.85);
+  background: rgba(19,19,18,0.88);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid var(--border);
@@ -136,25 +141,25 @@ input, button, textarea, select {
 /* ── Gold button — 3D lift + press ── */
 .btn-gold {
   padding: 12px 28px;
-  background: linear-gradient(135deg, #B8962E 0%, #8a6e1a 100%);
-  color: #EDE8DF;
-  border: 1px solid rgba(184,150,46,0.4);
+  background: var(--gold-gradient);
+  color: var(--on-gold);
+  border: 1px solid rgba(203,174,130,0.4);
   border-radius: var(--radius);
   font-weight: 700;
   font-size: 14px;
   cursor: pointer;
   transition: transform 0.2s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.25s ease, background 0.25s ease;
-  box-shadow: 0 4px 20px rgba(184,150,46,0.2), inset 0 1px 1px rgba(255,255,255,0.25), inset 0 -2px 3px rgba(0,0,0,0.2);
+  box-shadow: 0 4px 20px rgba(203,174,130,0.2), inset 0 1px 1px rgba(255,255,255,0.25), inset 0 -2px 3px rgba(0,0,0,0.2);
   letter-spacing: 0.03em;
 }
 .btn-gold:hover {
   transform: translateY(-3px) scale(1.02);
-  background: linear-gradient(135deg, #C9A535 0%, #9a7e22 100%);
-  box-shadow: 0 10px 30px rgba(184,150,46,0.4), inset 0 1px 1px rgba(255,255,255,0.3), inset 0 -2px 3px rgba(0,0,0,0.2);
+  background: linear-gradient(135deg, #ECDAB4 0%, #D6BB90 55%, #B29568 100%);
+  box-shadow: 0 10px 30px rgba(203,174,130,0.4), inset 0 1px 1px rgba(255,255,255,0.3), inset 0 -2px 3px rgba(0,0,0,0.2);
 }
 .btn-gold:active {
   transform: translateY(0) scale(0.97);
-  box-shadow: 0 2px 10px rgba(184,150,46,0.3), inset 0 2px 4px rgba(0,0,0,0.3);
+  box-shadow: 0 2px 10px rgba(203,174,130,0.3), inset 0 2px 4px rgba(0,0,0,0.3);
 }
 
 /* ── Generic 3D button utility — drop onto any custom button/link ── */
@@ -165,7 +170,7 @@ input, button, textarea, select {
 .btn-3d:hover {
   transform: translateY(-3px) scale(1.03);
   border-color: var(--gold) !important;
-  box-shadow: 0 10px 26px rgba(184,150,46,0.3), inset 0 1px 1px rgba(255,255,255,0.12);
+  box-shadow: 0 10px 26px rgba(203,174,130,0.3), inset 0 1px 1px rgba(255,255,255,0.12);
 }
 .btn-3d:active {
   transform: translateY(0) scale(0.96);
@@ -211,8 +216,8 @@ input, button, textarea, select {
 }
 .inp:focus {
   border-color: var(--gold-border);
-  background: rgba(184,150,46,0.04);
-  box-shadow: inset 0 2px 6px rgba(0,0,0,0.35), 0 0 0 3px rgba(184,150,46,0.12);
+  background: rgba(203,174,130,0.04);
+  box-shadow: inset 0 2px 6px rgba(0,0,0,0.35), 0 0 0 3px rgba(203,174,130,0.12);
 }
 .inp::placeholder { color: var(--text-muted); }
 
@@ -293,6 +298,10 @@ input, button, textarea, select {
 @media (min-width: 641px) {
   .hide-desktop { display: none !important; }
 }
+/* شاشات متوسطة: نخفي خانة البحث من الشريط العلوي (البحث موجود بصفحة المتجر) */
+@media (min-width: 641px) and (max-width: 1099px) {
+  .hide-mid { display: none !important; }
+}
 
 /* ── Product card — hover via CSS instead of JS onMouseEnter/Leave ── */
 .product-card {
@@ -308,7 +317,7 @@ input, button, textarea, select {
 }
 .product-card:hover {
   transform: translateY(-6px);
-  box-shadow: 0 16px 40px rgba(184,150,46,0.15);
+  box-shadow: 0 16px 40px rgba(203,174,130,0.15);
   border-color: var(--gold-border);
 }
 .product-card img {
@@ -333,7 +342,7 @@ input, button, textarea, select {
 }
 .badge-overlay.badge-right { left: auto; right: 8px; }
 .badge-red   { background: rgba(239,68,68,0.9);  color: white; }
-.badge-amber { background: rgba(245,158,11,0.9); color: #000; }
+.badge-amber { background: rgba(203,174,130,0.9); color: #000; }
 .badge-green { background: rgba(34,197,94,0.9);  color: white; }
 
 /* ── Font display-swap fallback (perf) ── */
@@ -352,9 +361,53 @@ input, button, textarea, select {
   pointer-events: none;
 }
 
+/* ── عدّاد صغير فوق أيقونات السلة والمفضلة ── */
+.count-badge {
+  position: absolute; top: -5px; inset-inline-end: -5px;
+  min-width: 17px; height: 17px; padding: 0 4px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 99px; background: var(--gold); color: var(--on-gold);
+  font-size: 10px; font-weight: 900; line-height: 1;
+  animation: notifyPop 0.3s ease;
+}
+
+/* ── شريط التنقل السفلي (جوال فقط) ── */
+.bottom-nav { display: none; }
+@media (max-width: 640px) {
+  .bottom-nav {
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 150;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    background: rgba(12,12,11,0.94);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    border-top: 1px solid var(--gold-border);
+  }
+  .bottom-nav button {
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    min-height: 48px; justify-content: center;
+    background: none; border: none; cursor: pointer;
+    color: var(--text-muted); font-size: 11px; font-weight: 600;
+  }
+  .bottom-nav button.active { color: var(--gold); font-weight: 800; }
+  .bottom-nav-icon { position: relative; display: flex; }
+  .has-bottom-nav { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .fab-whatsapp { bottom: calc(76px + env(safe-area-inset-bottom)) !important; left: 14px !important; width: 46px !important; height: 46px !important; }
+}
+
+/* ── على اللمس: بدون حركة "رفع" تبقى عالقة بعد الضغط ── */
+@media (hover: none) {
+  .btn-3d:hover, .btn-gold:hover, .btn-ghost:hover, .product-card:hover { transform: none; }
+  .btn-3d:active, .btn-gold:active, .btn-ghost:active, .product-card:active { transform: scale(0.97); }
+}
+
+/* ── وضوح التركيز لمستخدمي لوحة المفاتيح ── */
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline: 2px solid var(--gold); outline-offset: 2px;
+}
+
 /* ── Glossy 3D icon badge ── */
 .icon-badge-3d {
-  background: linear-gradient(145deg, #f0d675, var(--gold) 55%, #8a6e1a);
-  box-shadow: 0 6px 16px rgba(184,150,46,0.35), inset 0 1px 2px rgba(255,255,255,0.5), inset 0 -2px 4px rgba(0,0,0,0.2);
+  background: linear-gradient(145deg, #E2CCA0, var(--gold) 55%, var(--gold-dark));
+  box-shadow: 0 6px 16px rgba(203,174,130,0.35), inset 0 1px 2px rgba(255,255,255,0.5), inset 0 -2px 4px rgba(0,0,0,0.2);
   animation: iconFloat 3.5s ease-in-out infinite;
 }

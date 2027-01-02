@@ -1,21 +1,20 @@
 import { useContext, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { collection, query, where, onSnapshot } from "firebase/firestore";
+import { collection, query, where, onSnapshot, doc, getDoc } from "firebase/firestore";
 import { db } from "./firebase";
 import { useAuth } from "./AuthContext";
 import { CartContext } from "./CartContext";
 import { useToast } from "./Toast";
 import ReturnRequestForm from "./ReturnRequestForm";
+import { STATUS_COLORS, STATUS_EMOJIS, statusLabel, isCompleted } from "./orderStatus";
+import { currentUnitPrice, stockOf } from "./pricing";
 
-const statusColors: Record<string,string> = {
-  pending:"#f59e0b", confirmed:"#22c55e", on_the_way:"#3b82f6",
-  delivered:"#8b5cf6", collected:"#8b5cf6", rejected:"#ef4444",
-};
-const statusLabels: Record<string,string> = {
-  pending:"⏳ قيد المراجعة", confirmed:"✅ مؤكد",
-  on_the_way:"🚗 في الطريق", delivered:"📦 تم التوصيل",
-  collected:"🤝 تم الاستلام", rejected:"❌ مرفوض",
-};
+const TABS = [
+  { key: "all",       label: "الكل",     match: (_: string) => true },
+  { key: "active",    label: "الحالية",  match: (st: string) => !isCompleted(st) && st !== "rejected" },
+  { key: "completed", label: "المستلمة", match: (st: string) => isCompleted(st) },
+  { key: "cancelled", label: "الملغية",  match: (st: string) => st === "rejected" },
+] as const;
 
 export default function Orders() {
   const { user, loading: authLoading } = useAuth();
@@ -26,17 +25,27 @@ export default function Orders() {
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState<string|null>(null);
   const [loadError, setLoadError] = useState(false);
+  const [tab, setTab] = useState<typeof TABS[number]["key"]>("all");
 
-  // ✅ يضيف كل منتجات الطلب للسلة بنفس الكميات، ثم يوديك للسلة مباشرة
-  const reorder = (order: any) => {
-    const items = order.items || [];
-    if (items.length === 0) return;
-    items.forEach((item: any) => {
-      const qty = Math.max(1, Number(item.quantity) || 1);
-      for (let i = 0; i < qty; i++) addToCart(item);
-    });
-    showToast("تمت إضافة منتجات الطلب للسلة 🛒", "success");
-    navigate("/cart");
+  // ✅ إعادة الطلب: ناخذ السعر والتوفّر الحالي من المنتج، مو السعر القديم المحفوظ بالطلب
+  const reorder = async (order: any) => {
+    try {
+      let added = 0, skipped = 0;
+      for (const item of order.items || []) {
+        const snap = await getDoc(doc(db, "products", item.id));
+        const product = snap.exists() ? (snap.data() as any) : null;
+        const price = product ? currentUnitPrice(product, item.selectedNecklaceType) : null;
+        const stock = product ? stockOf(product) : 0;
+        const qty = Math.min(Math.max(1, Number(item.quantity) || 1), stock);
+        if (price === null || qty < 1) { skipped++; continue; }
+        const line = { ...item, price, ...(Number.isFinite(stock) ? { maxStock: stock } : {}) };
+        for (let i = 0; i < qty; i++) addToCart(line);
+        added++;
+      }
+      if (!added) { showToast("منتجات هذا الطلب ما عادت متوفرة", "warning"); return; }
+      showToast(skipped ? "أضفنا المتوفر للسلة — بعض المنتجات ما عادت متوفرة" : "تمت إضافة منتجات الطلب للسلة 🛒", skipped ? "warning" : "success");
+      navigate("/cart");
+    } catch { showToast("تعذّرت إعادة الطلب، حاولي مرة ثانية", "error"); }
   };
 
   useEffect(() => {
@@ -55,9 +64,7 @@ export default function Orders() {
     return unsub;
   }, [user, authLoading]);
 
-  // ✅ "طلباتي" صارت خاصة بالطلبات المكتملة فعلاً (وصلت أو استُلمت) — من هنا يصير طلب الإرجاع.
-  // الطلبات اللي لسا ما وصلت (قيد الانتظار/مؤكدة/بالطريق) أو انرفضت تبقى بصفحة "تتبع الطلب"
-  const completedOrders = orders.filter(o => o.status === "delivered" || o.status === "collected");
+  const shown = orders.filter(o => TABS.find(t => t.key === tab)!.match(o.status));
 
   if (loading) return (
     <div style={{ minHeight:"60vh", display:"flex", alignItems:"center", justifyContent:"center" }}>
@@ -78,23 +85,34 @@ export default function Orders() {
             🛍️ تسوق مجدداً
           </button>
         </div>
-        <p style={{ color:"var(--text-muted)", fontSize:"12px", marginBottom:"18px" }}>
-          الطلبات المستلمة — من هنا يمكنك إعادة الطلب مرة أخرى، أو الإبلاغ عن مشكلة وطلب استرجاع. أما الطلبات قيد التوصيل، فيمكنك متابعتها عبر صفحة  .
-          <span onClick={()=>navigate("/track")} style={{ color:"var(--gold)", cursor:"pointer", textDecoration:"underline" }}>تتبع الطلب</span>.
+        <p style={{ color:"var(--text-muted)", fontSize:"12px", marginBottom:"16px" }}>
+          كل طلباتك هنا — اضغطي على الطلب عشان تشوفين التفاصيل، تتبعينه، تعيدين طلبه، أو تطلبين إرجاع بعد ما يوصلك.
         </p>
 
-        {completedOrders.length === 0 ? (
+        <div style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:"8px", marginBottom:"18px" }}>
+          {TABS.map(t => {
+            const count = orders.filter(o => t.match(o.status)).length;
+            const active = tab === t.key;
+            return (
+              <button key={t.key} onClick={() => setTab(t.key)} className="btn-3d" aria-pressed={active}
+                style={{ padding:"10px 4px", borderRadius:"var(--radius)", border:`1.5px solid ${active?"var(--gold)":"var(--border)"}`, background:active?"var(--gold-dim)":"transparent", color:active?"var(--gold)":"var(--text-muted)", cursor:"pointer", fontWeight:"700", fontSize:"12px" }}>
+                {t.label} <span style={{ opacity:0.7 }}>({count})</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {shown.length === 0 ? (
           <div className="card animate-slideUp" style={{ textAlign:"center", padding:"60px 20px" }}>
             <div style={{ fontSize:"56px", marginBottom:"16px" }}>{loadError ? "⚠️" : "📭"}</div>
-            <h3 style={{ color:"var(--text)", marginBottom:"8px" }}>{loadError ? "تعذّر تحميل طلباتك" : "ما عندك طلبات وصلت بعد"}</h3>
-            <p style={{ color:"var(--text-muted)", marginBottom:"12px", fontSize:"14px" }}>{loadError ? "تأكدي من الإنترنت وحدّثي الصفحة" : "أول ما يوصلك طلب، بيبين هنا"}</p>
-            <p style={{ color:"var(--text-muted)", marginBottom:"24px", fontSize:"12px", opacity:0.8 }}>أنتِ مسجّلة بحساب: <span dir="ltr" style={{ color:"var(--gold)" }}>{user?.email}</span> — الطلبات اللي تمت بحساب ثاني ما تظهر هنا</p>
-            <button onClick={() => navigate("/shop")} className="btn-gold">تصفح المتجر ✨</button>
+            <h3 style={{ color:"var(--text)", marginBottom:"8px" }}>{loadError ? "تعذّر تحميل طلباتك" : orders.length === 0 ? "ما عندك طلبات بعد" : "ما في طلبات بهذا القسم"}</h3>
+            <p style={{ color:"var(--text-muted)", marginBottom:"24px", fontSize:"12px" }}>أنتِ مسجّلة بحساب: <span dir="ltr" style={{ color:"var(--gold)" }}>{user?.email}</span> — الطلبات اللي تمت بحساب ثاني ما تظهر هنا</p>
+            <button onClick={() => navigate("/shop")} className="btn-gold">تصفح المتجر ✦</button>
           </div>
         ) : (
           <div style={{ display:"flex", flexDirection:"column", gap:"12px" }}>
-            {completedOrders.map((order, i) => {
-              const color = statusColors[order.status] || "#888";
+            {shown.map((order, i) => {
+              const color = STATUS_COLORS[order.status] || "#888";
               const isOpen = expanded === order.id;
               return (
                 <div key={order.id} className="animate-slideUp card" style={{ animationDelay:`${i*0.05}s`, padding:0, overflow:"hidden" }}>
@@ -103,7 +121,7 @@ export default function Orders() {
                     style={{ padding:"16px 18px", cursor:"pointer", display:"flex", justifyContent:"space-between", alignItems:"center", gap:"12px" }}>
                     <div style={{ display:"flex", alignItems:"center", gap:"12px", flex:1, minWidth:0 }}>
                       <div style={{ width:"42px", height:"42px", borderRadius:"50%", background:color+"22", border:`1.5px solid ${color}44`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:"18px", flexShrink:0 }}>
-                        {order.status==="delivered"||order.status==="collected" ? "✅" : order.status==="rejected" ? "❌" : "📦"}
+                        {STATUS_EMOJIS[order.status] || "📦"}
                       </div>
                       <div style={{ minWidth:0 }}>
                         <p style={{ color:"var(--gold)", fontWeight:"700", fontSize:"14px", margin:0 }}><bdi dir="ltr">#{order.orderNumber}</bdi></p>
@@ -115,7 +133,7 @@ export default function Orders() {
                     <div style={{ textAlign:"left", flexShrink:0 }}>
                       <p style={{ color:"var(--gold)", fontWeight:"800", fontSize:"15px", margin:0 }}>{(order.total||0).toFixed(3)} BD</p>
                       <span style={{ background:color+"22", color, fontSize:"10px", fontWeight:"700", padding:"2px 8px", borderRadius:"99px", border:`1px solid ${color}33` }}>
-                        {statusLabels[order.status]||order.status}
+                        {statusLabel(order)}
                       </span>
                     </div>
                     <span style={{ color:"var(--text-muted)", fontSize:"18px", flexShrink:0, transform:isOpen?"rotate(180deg)":"rotate(0deg)", transition:"var(--transition)" }}>›</span>

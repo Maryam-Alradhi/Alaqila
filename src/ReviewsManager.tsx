@@ -4,7 +4,7 @@ import { db } from "./firebase";
 import { useToast } from "./Toast";
 
 const statusLabels: Record<string, string> = { pending: "قيد المراجعة", approved: "معتمد", rejected: "مرفوض" };
-const statusColors: Record<string, string> = { pending: "#f59e0b", approved: "#22c55e", rejected: "#ef4444" };
+const statusColors: Record<string, string> = { pending: "#CBAE82", approved: "#22c55e", rejected: "#ef4444" };
 
 export default function ReviewsManager() {
   const { showToast } = useToast();
@@ -69,7 +69,7 @@ export default function ReviewsManager() {
                 <div>
                   <p style={{ color: "var(--gold)", fontWeight: "700", fontSize: "13px", margin: 0 }}>{r.productName || "منتج محذوف"}</p>
                   <p style={{ color: "var(--text-muted)", fontSize: "12px", margin: "4px 0 0" }}>
-                    {r.userName || "عميل"} · {"⭐".repeat(Number(r.rating) || 0)} · {r.createdAt?.toDate?.()?.toLocaleDateString("ar-BH") || "—"}
+                    {r.userName || "عميل"} · <span style={{ color:"var(--gold)" }}>{"★".repeat(Number(r.rating) || 0)}</span> · {r.createdAt?.toDate?.()?.toLocaleDateString("ar-BH") || "—"}
                   </p>
                 </div>
                 <span style={{ background: statusColors[r.status] + "22", color: statusColors[r.status], padding: "4px 12px", borderRadius: "20px", fontSize: "11px", border: `1px solid ${statusColors[r.status]}44`, fontWeight: "700" }}>
@@ -88,7 +88,7 @@ export default function ReviewsManager() {
                 )}
                 {r.status !== "rejected" && (
                   <button onClick={() => setStatus(r.id, "rejected")} className="btn-3d"
-                    style={{ padding: "6px 14px", background: "rgba(245,158,11,0.1)", color: "#f59e0b", border: "1px solid rgba(245,158,11,0.3)", borderRadius: "8px", cursor: "pointer", fontSize: "12px", fontWeight: "700" }}>
+                    style={{ padding: "6px 14px", background: "rgba(203,174,130,0.1)", color: "#CBAE82", border: "1px solid rgba(203,174,130,0.3)", borderRadius: "8px", cursor: "pointer", fontSize: "12px", fontWeight: "700" }}>
                     🚫 رفض
                   </button>
                 )}

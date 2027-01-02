@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { collection, addDoc, getDocs, query, where, serverTimestamp } from "firebase/firestore";
+import { collection, addDoc, onSnapshot, query, where, serverTimestamp } from "firebase/firestore";
 import { db } from "./firebase";
 import { useAuth } from "./AuthContext";
 import { useToast } from "./Toast";
@@ -11,21 +11,20 @@ export default function ReturnRequestForm({ order }: { order: any }) {
   const { showToast } = useToast();
   const [existing, setExisting] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [reason, setReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  // ⚠️ لازم نحدد userId بالاستعلام — قواعد الحماية ترفض أي بحث برقم الطلب بس (كان يفشل بصمت، فيطلع زر الإرجاع من جديد كأن ما انرسل)
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const snap = await getDocs(query(collection(db, "returnRequests"), where("orderId", "==", order.id)));
-        if (!cancelled) setExisting(snap.docs[0] ? { id: snap.docs[0].id, ...snap.docs[0].data() } : null);
-      } catch { if (!cancelled) setExisting(null); }
-      finally { if (!cancelled) setLoading(false); }
-    })();
-    return () => { cancelled = true; };
-  }, [order.id]);
+    if (!user) return;
+    const q = query(collection(db, "returnRequests"), where("userId", "==", user.uid), where("orderId", "==", order.id));
+    return onSnapshot(q, (snap) => {
+      setExisting(snap.docs[0] ? { id: snap.docs[0].id, ...snap.docs[0].data() } : null);
+      setLoading(false);
+    }, () => { setLoadError(true); setLoading(false); });
+  }, [order.id, user]);
 
   const isEligibleStatus = order.status === "delivered" || order.status === "collected";
   const completedAt: Date | null = order.completedAt?.toDate?.() || null;
@@ -33,6 +32,8 @@ export default function ReturnRequestForm({ order }: { order: any }) {
   const isOwner = !!(user && order.userId && order.userId === user.uid);
 
   if (loading || !isEligibleStatus || !isOwner) return null;
+  // ما نعرض زر إرسال طلب جديد لو ما قدرنا نتأكد إذا فيه طلب سابق (يمنع التكرار)
+  if (loadError) return <p style={{ color: "var(--text-muted)", fontSize: "12px", textAlign: "center" }}>تعذّر التحقق من طلب الإرجاع — حدّثي الصفحة</p>;
 
   if (existing) {
     const msg = existing.status === "pending"
@@ -40,7 +41,7 @@ export default function ReturnRequestForm({ order }: { order: any }) {
       : existing.status === "approved"
         ? "✅ تمت الموافقة على طلب الإرجاع — راح نتواصل معك قريباً لإتمام الترتيب"
         : "تم رفض طلب الإرجاع، تواصلي معنا عبر واتساب لمزيد من التفاصيل";
-    const color = existing.status === "pending" ? "#f59e0b" : existing.status === "approved" ? "#22c55e" : "#ef4444";
+    const color = existing.status === "pending" ? "#CBAE82" : existing.status === "approved" ? "#22c55e" : "#ef4444";
     return (
       <div style={{ background: color + "11", border: `1px solid ${color}44`, borderRadius: "var(--radius-sm)", padding: "12px 14px", color, fontSize: "13px", textAlign: "center" }}>
         {msg}
@@ -88,7 +89,7 @@ export default function ReturnRequestForm({ order }: { order: any }) {
     </div>
   ) : (
     <button onClick={() => setShowForm(true)} className="btn-3d"
-      style={{ width: "100%", padding: "12px 16px", background: "rgba(245,158,11,0.06)", border: "1px solid rgba(245,158,11,0.3)", borderRadius: "var(--radius)", color: "#f59e0b", cursor: "pointer", fontSize: "13px", fontWeight: "700", fontFamily: "inherit" }}>
+      style={{ width: "100%", padding: "12px 16px", background: "rgba(203,174,130,0.06)", border: "1px solid rgba(203,174,130,0.3)", borderRadius: "var(--radius)", color: "#CBAE82", cursor: "pointer", fontSize: "13px", fontWeight: "700", fontFamily: "inherit" }}>
       🔁 الإبلاغ عن خلل / طلب إرجاع
     </button>
   );

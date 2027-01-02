@@ -37,7 +37,7 @@ export default function NotificationSettings() {
         </div>
       </div>
 
-      <div style={{ background:"var(--bg-card)", border:`1px solid ${adminAlertsConfigured ? "rgba(34,197,94,0.35)" : "rgba(245,158,11,0.4)"}`, borderRadius:"var(--radius)", padding:"14px 16px", marginBottom:"20px" }}>
+      <div style={{ background:"var(--bg-card)", border:`1px solid ${adminAlertsConfigured ? "rgba(34,197,94,0.35)" : "rgba(203,174,130,0.4)"}`, borderRadius:"var(--radius)", padding:"14px 16px", marginBottom:"20px" }}>
         {adminAlertsConfigured ? (
           <>
             <p style={{ color:"#22c55e", fontWeight:700, fontSize:"13px", margin:"0 0 6px" }}>✅ الإشعارات مفعّلة</p>
@@ -45,7 +45,7 @@ export default function NotificationSettings() {
           </>
         ) : (
           <>
-            <p style={{ color:"#f59e0b", fontWeight:700, fontSize:"13px", margin:"0 0 6px" }}>⚠️ الإشعارات غير مفعّلة بعد</p>
+            <p style={{ color:"#CBAE82", fontWeight:700, fontSize:"13px", margin:"0 0 6px" }}>⚠️ الإشعارات غير مفعّلة بعد</p>
             <p style={{ color:"var(--text-dim)", fontSize:"12px", margin:0, lineHeight:1.7 }}>
               لازم تكون هذي المتغيرات مضبوطة: VITE_EMAILJS_SERVICE_ID و VITE_EMAILJS_PUBLIC_KEY و VITE_EMAILJS_ADMIN_TEMPLATE_ID و VITE_ADMIN_EMAIL (أو VITE_NOTIFY_EMAIL) — اتبعي الخطوات تحت.
             </p>

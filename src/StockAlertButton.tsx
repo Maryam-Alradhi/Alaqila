@@ -31,7 +31,7 @@ export default function StockAlertButton({ productId, productName }: { productId
   if (!user) {
     return (
       <button onClick={() => navigate("/login")} className="btn-3d"
-        style={{ padding: "12px 24px", borderRadius: "12px", border: "1px solid #333", background: "transparent", color: "#aaa", cursor: "pointer", fontWeight: "bold" }}>
+        style={{ padding: "12px 24px", borderRadius: "12px", border: "1px solid var(--border-strong)", background: "transparent", color: "var(--text-dim)", cursor: "pointer", fontWeight: "bold" }}>
         🔔 سجّلي دخولك عشان ننبهك لما يتوفر
       </button>
     );
@@ -65,7 +65,7 @@ export default function StockAlertButton({ productId, productName }: { productId
 
   return (
     <button onClick={subscribe} disabled={submitting} className="btn-3d"
-      style={{ padding: "12px 24px", borderRadius: "12px", border: "1px solid #D4AF37", background: "rgba(212,175,55,0.08)", color: "#D4AF37", fontWeight: "bold", cursor: submitting ? "not-allowed" : "pointer", opacity: submitting ? 0.6 : 1 }}>
+      style={{ padding: "12px 24px", borderRadius: "12px", border: "1px solid var(--gold)", background: "rgba(203,174,130,0.08)", color: "var(--gold)", fontWeight: "bold", cursor: submitting ? "not-allowed" : "pointer", opacity: submitting ? 0.6 : 1 }}>
       {submitting ? "جاري التسجيل..." : "🔔 نبّهيني لما يتوفر"}
     </button>
   );

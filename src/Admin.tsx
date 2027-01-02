@@ -5,6 +5,7 @@ import { signOut } from "firebase/auth";
 import { db, auth } from "./firebase";
 import { useToast } from "./Toast";
 import { awardLoyaltyBalance } from "./LoyaltyService";
+import { STATUS_COLORS as statusColors } from "./orderStatus";
 import ManageProducts from "./ManageProducts";
 import CustomizationManager from "./CustomizationManager";
 import NotificationSettings from "./NotificationSettings";
@@ -82,11 +83,6 @@ async function sendOrderStatusEmail(order: any, status: OrderStatus) {
     orderNumber: order.orderNumber, customerName: order.customer?.name, statusLabel, paymentLabel, total: Number(order.total || 0), status,
   }));
 }
-const statusColors: Record<string,string> = {
-  pending:"#f59e0b", confirmed:"#22c55e", on_the_way:"#3b82f6",
-  delivered:"#8b5cf6", collected:"#8b5cf6", rejected:"#ef4444",
-};
-
 const navItems: { key: Tab; icon: string; label: string; group?: string }[] = [
   { key:"orders",        icon:ordersIcon,          label:"الطلبات",         group:"main" },
   { key:"products",      icon:productsIcon,        label:"المنتجات",        group:"main" },
@@ -134,74 +130,86 @@ export default function Admin() {
   // ✅ Derived from orders state — no extra listener needed
   const pendingCount = orders.filter(o => o.status === "pending").length;
 
+  // ✅ يضيف (+1) أو يخصم (-1) كميات الطلب من المخزون ضمن نفس العملية
+  const adjustStock = async (batch: ReturnType<typeof writeBatch>, order: any, sign: 1 | -1) => {
+    for (const item of (order.items || [])) {
+      if (!item?.id || item.customizable) continue;
+      const ref = doc(db,"products",item.id);
+      const snap = await getDoc(ref);
+      if (!snap.exists()) continue;
+      const data: any = snap.data() || {};
+      const size = typeof item.selectedSize === "string" ? item.selectedSize : null;
+      const delta = increment(sign * (item.quantity || 0));
+      if (data.sizes && size && data.sizes[size] !== undefined) batch.update(ref, { [`sizes.${size}`]: delta });
+      else batch.update(ref, { quantity: delta });
+    }
+  };
+
+  // ✅ يرجّع (+1) أو يخصم مرة ثانية (-1) المبلغ اللي دفعه العميل من رصيده
+  const adjustBalance = async (batch: ReturnType<typeof writeBatch>, order: any, sign: 1 | -1) => {
+    const paid = Number(order.balanceDiscount || 0);
+    if (paid <= 0 || !order.userId) return false;
+    const userRef = doc(db,"users",order.userId);
+    if (!(await getDoc(userRef)).exists()) return false;
+    batch.update(userRef, { balance: increment(sign * paid) });
+    batch.update(doc(db,"orders",order.id), { balanceRefunded: sign === 1 });
+    return true;
+  };
+
   const updateStatus = async (id: string, status: OrderStatus) => {
     try {
       const order = orders.find(o => o.id === id);
+      if (!order) return;
+
+      // ✅ لو العميل ألغى بنفسه فالكمية رجعت من طرفه — ما نعتبر الطلب "مخصوم" وإلا ينحسب المخزون زيادة
+      const stockTaken = !!order.stockDeducted && !(order.status === "rejected" && order.cancelledBy === "customer");
 
       const batch = writeBatch(db);
       // ✅ نسجّل مين رفض/ألغى الطلب (الأدمن ولا العميل نفسه) — عشان ما يلتبس عليك لو طلب "نشط" فجأة صار مرفوض
       batch.update(doc(db,"orders",id), status==="rejected"
         ? { status, cancelledBy:"admin", cancelledAt:serverTimestamp() }
-        : { status, ...(order?.cancelledBy ? { cancelledBy:deleteField(), cancelledAt:deleteField() } : {}) });
+        : { status, ...(order.cancelledBy ? { cancelledBy:deleteField(), cancelledAt:deleteField() } : {}) });
       // ✅ نسجّل وقت الاكتمال بالضبط — تحتاجه خدمة طلبات الإرجاع (نافذة 15 يوم من هذا التاريخ)
       if (status === "delivered" || status === "collected") {
         batch.update(doc(db,"orders",id), { completedAt: serverTimestamp() });
       }
 
-      // عند التأكيد: قلّل الكمية (الأدمن عنده صلاحية)
-      if (status === "confirmed" && order && !order.stockDeducted) {
-        for (const item of (order.items || [])) {
-          if (!item?.id || item.customizable) continue;
-          const snap = await getDoc(doc(db,"products",item.id));
-          if (!snap.exists()) continue;
-          const data: any = snap.data() || {};
-          const size = typeof item.selectedSize === "string" ? item.selectedSize : null;
-          const ref = doc(db,"products",item.id);
-          if (data.sizes && size && data.sizes[size] !== undefined)
-            batch.update(ref, { [`sizes.${size}`]: increment(-(item.quantity || 0)) });
-          else
-            batch.update(ref, { quantity: increment(-(item.quantity || 0)) });
-        }
-        // سجّل إن الكمية اتخصمت
-        batch.update(doc(db,"orders",id), { status, stockDeducted: true });
+      if (order.stockDeducted && !stockTaken) batch.update(doc(db,"orders",id), { stockDeducted: false });
+
+      // عند التأكيد: قلّل الكمية لو ما كانت مخصومة
+      if (status === "confirmed" && !stockTaken) {
+        await adjustStock(batch, order, -1);
+        batch.update(doc(db,"orders",id), { stockDeducted: true });
       }
 
-      // عند الرفض: استرجع الكمية (فقط لو اتخصمت)
-      if (status === "rejected" && order && order.stockDeducted) {
-        for (const item of (order.items || [])) {
-          if (!item?.id || item.customizable) continue;
-          const snap = await getDoc(doc(db,"products",item.id));
-          if (!snap.exists()) continue;
-          const data: any = snap.data() || {};
-          const size = typeof item.selectedSize === "string" ? item.selectedSize : null;
-          const ref = doc(db,"products",item.id);
-          if (data.sizes && size && data.sizes[size] !== undefined)
-            batch.update(ref, { [`sizes.${size}`]: increment(item.quantity || 0) });
-          else
-            batch.update(ref, { quantity: increment(item.quantity || 0) });
+      // عند الرفض: استرجع الكمية (فقط لو مخصومة) ورجّع الرصيد المستخدم
+      let refunded = false;
+      if (status === "rejected") {
+        if (stockTaken) {
+          await adjustStock(batch, order, 1);
+          batch.update(doc(db,"orders",id), { stockDeducted: false });
         }
-        batch.update(doc(db,"orders",id), { status, stockDeducted: false });
+        if (!order.balanceRefunded) refunded = await adjustBalance(batch, order, 1);
+      } else if (order.status === "rejected" && order.balanceRefunded) {
+        await adjustBalance(batch, order, -1);
       }
 
       await batch.commit();
 
       showToast(`${statusEmojis[status]} ${statusLabels[status]}`, "success");
       // ✅ تنبيه واضح إن الكمية رجعت تلقائياً للمخزون — ما يحتاج الأدمن يعدّلها يدوياً
-      if (status === "rejected" && order?.stockDeducted) {
+      if (status === "rejected" && stockTaken) {
         showToast("📦 تم إرجاع كمية المنتجات للمخزون تلقائياً", "info");
       }
+      if (refunded) showToast(`💰 رجع ${Number(order.balanceDiscount).toFixed(3)} BD لرصيد العميل`, "info");
 
       // ✅ إشعار العميل بالإيميل (لو مفعّل ومتوفر إيميله بالطلب)
-      if (order) sendOrderStatusEmail(order, status);
+      sendOrderStatusEmail(order, status);
 
       // Award loyalty balance when order is completed
       if (status === "delivered" || status === "collected") {
-        if (order) {
-          const reward = await awardLoyaltyBalance({ ...order, status, id });
-          if (reward) {
-            showToast(`🎁 تم إضافة ${reward} BD كرصيد مكافأة للعميل`, "success");
-          }
-        }
+        const reward = await awardLoyaltyBalance({ ...order, status, id });
+        if (reward) showToast(`🎁 تم إضافة ${reward} BD كرصيد مكافأة للعميل`, "success");
       }
     } catch { showToast("فشل التحديث", "error"); }
   };
@@ -212,10 +220,28 @@ export default function Admin() {
     updateStatus(id, "rejected");
   };
 
-  const deleteOrder = async (id: string) => {
-    if (!window.confirm("تأكيد الحذف؟")) return;
+  // ✅ ترجيع رصيد طلب ألغاه العميل بنفسه (العميل ما يقدر يزيد رصيده، فالأدمن يرجّعه)
+  const refundBalance = async (order: any) => {
     try {
-      await deleteDoc(doc(db,"orders",id));
+      const batch = writeBatch(db);
+      if (!(await adjustBalance(batch, order, 1))) { showToast("ما لقينا حساب العميل", "error"); return; }
+      await batch.commit();
+      showToast(`💰 رجع ${Number(order.balanceDiscount).toFixed(3)} BD لرصيد العميل`, "success");
+    } catch { showToast("فشل ترجيع الرصيد", "error"); }
+  };
+
+  const deleteOrder = async (id: string) => {
+    const order = orders.find(o => o.id === id);
+    // ✅ حذف طلب لسا ما وصل: نرجّع كميته ورصيده قبل لا يختفي
+    const active = !!order && ACTIVE_STATUSES.includes(order.status);
+    if (!window.confirm(active ? "تأكيد الحذف؟ الطلب لسا نشط — راح ترجع كميته للمخزون." : "تأكيد الحذف؟")) return;
+    try {
+      const batch = writeBatch(db);
+      if (active && order.stockDeducted) await adjustStock(batch, order, 1);
+      if (active && !order.balanceRefunded) await adjustBalance(batch, order, 1);
+      batch.delete(doc(db,"orders",id));
+      await batch.commit();
+      if (order?.hasReceipt) deleteDoc(doc(db,"orderReceipts",id)).catch(() => {});
       showToast("تم الحذف", "info");
     } catch { showToast("فشل الحذف", "error"); }
   };
@@ -272,7 +298,7 @@ export default function Admin() {
         <div onClick={()=>setSidebarOpen(false)} style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.6)", zIndex:90 }} />
       )}
       <div style={{
-        width:SIDEBAR_W, minHeight:"100vh", background:"#080b14",
+        width:SIDEBAR_W, minHeight:"100vh", background:"var(--bg-2)",
         borderLeft:"1px solid var(--border)", flexShrink:0,
         display: mobileDrawer && !sidebarOpen ? "none" : "flex", flexDirection:"column",
         transition:"width 0.25s cubic-bezier(0.4,0,0.2,1)",
@@ -301,7 +327,7 @@ export default function Admin() {
                   <button key={item.key} onClick={()=>{ setTab(item.key); if (mobileDrawer) setSidebarOpen(false); }} title={item.label} className="btn-3d"
                     style={{
                       width:"100%", padding: sidebarOpen ? "10px 12px" : "10px", borderRadius:"10px",
-                      border:"none", background:active?"rgba(212,175,55,0.12)":"transparent",
+                      border:"none", background:active?"rgba(203,174,130,0.12)":"transparent",
                       color:active?"var(--gold)":"var(--text-muted)",
                       cursor:"pointer", fontSize:"13px", fontWeight:active?"700":"500",
                       display:"flex", alignItems:"center", gap:"10px",
@@ -338,7 +364,7 @@ export default function Admin() {
 
       {/* ── Main content ── */}
       <div style={{ flex:1, minWidth:0, display:"flex", flexDirection:"column" }}>
-        <div style={{ background:"#080b14", borderBottom:"1px solid var(--border)", padding: isMobile ? "0 12px" : "0 20px", height:"64px", display:"flex", alignItems:"center", justifyContent:"space-between", gap:"12px", position:"sticky", top:0, zIndex:40 }}>
+        <div style={{ background:"var(--bg-2)", borderBottom:"1px solid var(--border)", padding: isMobile ? "0 12px" : "0 20px", height:"64px", display:"flex", alignItems:"center", justifyContent:"space-between", gap:"12px", position:"sticky", top:0, zIndex:40 }}>
           {isMobile && (
             <button onClick={()=>setSidebarOpen(true)} aria-label="القائمة" style={{ background:"var(--gold-dim)", border:"1px solid var(--gold-border)", color:"var(--gold)", borderRadius:"10px", width:"40px", height:"40px", fontSize:"20px", cursor:"pointer", flexShrink:0 }}>☰</button>
           )}
@@ -354,7 +380,6 @@ export default function Admin() {
               </div>
             )}
             <div style={{ background:"var(--gold-dim)", border:"1px solid var(--gold-border)", borderRadius:"99px", padding:"5px 12px", display:"flex", alignItems:"center", gap:"6px" }}>
-              <span style={{ fontSize:"12px" }}>👑</span>
               <span style={{ color:"var(--gold)", fontSize:"12px", fontWeight:"700" }}>أدمن</span>
             </div>
           </div>
@@ -368,10 +393,10 @@ export default function Admin() {
               <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))", gap:"14px", marginBottom:"24px" }}>
                 {[
                   {label:"إجمالي الطلبات",  val:orders.length,               icon:"📋", c:"#3b82f6"},
-                  {label:"بانتظار المراجعة",val:pendingCount,                 icon:"⏳", c:"#f59e0b"},
+                  {label:"بانتظار المراجعة",val:pendingCount,                 icon:"⏳", c:"#CBAE82"},
                   {label:"تم التسليم",       val:doneCount,                    icon:"✅", c:"#22c55e"},
                   {label:"إيرادات اليوم",   val:todayRevenue.toFixed(3)+" BD",icon:"📅", c:"#a78bfa"},
-                  {label:"إجمالي الإيرادات",val:totalRevenue.toFixed(3)+" BD",icon:"💰", c:"#D4AF37"},
+                  {label:"إجمالي الإيرادات",val:totalRevenue.toFixed(3)+" BD",icon:"💰", c:"#CBAE82"},
                 ].map(s=>(
                   <div key={s.label} className="card" style={{ textAlign:"center", border:`1px solid ${s.c}22` }}>
                     <div style={{ fontSize:"26px", marginBottom:"6px" }}>{s.icon}</div>
@@ -467,8 +492,8 @@ export default function Admin() {
                   const c        = statusColors[order.status]||"#888";
 
                   return (
-                    <div key={order.id} className="animate-slideUp card" style={{ animationDelay:`${i*0.03}s`, padding:0, overflow:"hidden", border:`1px solid ${order.status==="pending"?"rgba(245,158,11,0.3)":"var(--border)"}` }}>
-                      <div style={{ padding:"16px 18px", display:"flex", justifyContent:"space-between", flexWrap:"wrap", gap:"10px", background:order.status==="pending"?"rgba(245,158,11,0.04)":"transparent" }}>
+                    <div key={order.id} className="animate-slideUp card" style={{ animationDelay:`${i*0.03}s`, padding:0, overflow:"hidden", border:`1px solid ${order.status==="pending"?"rgba(203,174,130,0.3)":"var(--border)"}` }}>
+                      <div style={{ padding:"16px 18px", display:"flex", justifyContent:"space-between", flexWrap:"wrap", gap:"10px", background:order.status==="pending"?"rgba(203,174,130,0.04)":"transparent" }}>
                         <div>
                           <div style={{ display:"flex", alignItems:"center", gap:"8px", flexWrap:"wrap" }}>
                             <span style={{ color:"var(--gold)", fontWeight:"800", fontSize:"14px" }}><bdi dir="ltr">#{order.orderNumber}</bdi></span>
@@ -477,7 +502,7 @@ export default function Admin() {
                               {statusLabels[order.status]}
                             </span>
                             {order.status==="pending" && (
-                              <span style={{ background:"rgba(245,158,11,0.15)", color:"#f59e0b", padding:"2px 8px", borderRadius:"99px", fontSize:"10px", border:"1px solid rgba(245,158,11,0.3)", fontWeight:"700" }}>
+                              <span style={{ background:"rgba(203,174,130,0.15)", color:"#CBAE82", padding:"2px 8px", borderRadius:"99px", fontSize:"10px", border:"1px solid rgba(203,174,130,0.3)", fontWeight:"700" }}>
                                 🔔 يحتاج مراجعة
                               </span>
                             )}
@@ -514,7 +539,7 @@ export default function Admin() {
                               <span style={{ color:"var(--gold)", fontSize:"12px", fontWeight:"700" }}>{(item.price*item.quantity).toFixed(3)} BD</span>
                             </div>
                             {Array.isArray(item.customization) && item.customization.length > 0 && (
-                              <div style={{ marginTop:"4px", marginRight:"44px", background:"rgba(212,175,55,0.06)", border:"1px solid rgba(212,175,55,0.2)", borderRadius:"6px", padding:"4px 8px" }}>
+                              <div style={{ marginTop:"4px", marginRight:"44px", background:"rgba(203,174,130,0.06)", border:"1px solid rgba(203,174,130,0.2)", borderRadius:"6px", padding:"4px 8px" }}>
                                 {item.customization.map((c:any,ci:number)=>(
                                   <p key={ci} style={{ color:"var(--gold)", fontSize:"11px", margin:0, fontWeight:"700" }}>🎨 {c.label}: <span style={{ color:"var(--text-dim)", fontWeight:"400" }}>{c.value}</span></p>
                                 ))}
@@ -539,7 +564,7 @@ export default function Admin() {
                             return (
                               <div key={step} onClick={isNext ? () => updateStatus(order.id, step as OrderStatus) : undefined}
                                 style={{ flex:1, minWidth:"60px", textAlign:"center", padding:"6px 4px", borderRadius:"8px",
-                                  background:idx<=curIdx?"rgba(212,175,55,0.1)":"transparent",
+                                  background:idx<=curIdx?"rgba(203,174,130,0.1)":"transparent",
                                   border:`1px solid ${idx<=curIdx?"var(--gold-border)":isNext?"var(--gold-border)":"var(--border)"}`,
                                   color:idx<=curIdx?"var(--gold)":isNext?"var(--text)":"var(--text-muted)",
                                   fontSize:"10px", cursor:isNext?"pointer":"default", whiteSpace:"nowrap", transition:"var(--transition)", fontWeight:idx===curIdx?"700":"400",
@@ -559,7 +584,10 @@ export default function Admin() {
                           <button onClick={()=>rejectOrder(order.id)}  className="btn-3d" style={ab("#ef4444")}>❌ رفض</button>
                         </>}
                         {order.status==="rejected" && (
-                          <button onClick={()=>updateStatus(order.id,"pending")} className="btn-3d" style={ab("#f59e0b")}>↩️ استرجاع الطلب</button>
+                          <button onClick={()=>updateStatus(order.id,"pending")} className="btn-3d" style={ab("#CBAE82")}>↩️ استرجاع الطلب</button>
+                        )}
+                        {order.status==="rejected" && order.userId && Number(order.balanceDiscount)>0 && !order.balanceRefunded && (
+                          <button onClick={()=>refundBalance(order)} className="btn-3d" style={ab("#CBAE82")}>💰 رجّعي الرصيد ({Number(order.balanceDiscount).toFixed(3)} BD)</button>
                         )}
                         {order.status==="confirmed"  && isDel  && <button onClick={()=>updateStatus(order.id,"on_the_way")} className="btn-3d" style={ab("#3b82f6")}>🚗 خرج للتوصيل</button>}
                         {order.status==="on_the_way"            && <button onClick={()=>updateStatus(order.id,"delivered")}  className="btn-3d" style={ab("#8b5cf6")}>📦 تم التوصيل</button>}

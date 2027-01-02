@@ -35,7 +35,7 @@ function AdminLogin() {
     <div
       style={{
         minHeight: "100vh",
-        background: "#0B0F1A",
+        background: "var(--bg)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -44,8 +44,8 @@ function AdminLogin() {
     >
       <div
         style={{
-          background: "#111",
-          border: "1px solid #222",
+          background: "var(--bg-card)",
+          border: "1px solid var(--border)",
           borderRadius: "20px",
           padding: "40px",
           width: "100%",
@@ -54,8 +54,8 @@ function AdminLogin() {
           direction: "rtl",
         }}
       >
-        <h2 style={{ color: "#D4AF37", marginBottom: "8px" }}>🔐 لوحة الأدمن</h2>
-        <p style={{ color: "#666", marginBottom: "30px", fontSize: "14px" }}>
+        <h2 style={{ color: "var(--gold)", marginBottom: "8px" }}>🔐 لوحة الأدمن</h2>
+        <p style={{ color: "var(--text-muted)", marginBottom: "30px", fontSize: "14px" }}>
           تسجيل الدخول مطلوب
         </p>
 
@@ -82,7 +82,7 @@ function AdminLogin() {
           style={{
             width: "100%",
             padding: "14px",
-            background: loading ? "#555" : "#D4AF37",
+            background: loading ? "#555" : "var(--gold)",
             color: "#000",
             border: "none",
             borderRadius: "12px",
@@ -104,8 +104,8 @@ const inputStyle: React.CSSProperties = {
   padding: "12px",
   marginBottom: "15px",
   borderRadius: "10px",
-  border: "1px solid #333",
-  background: "#0B0F1A",
+  border: "1px solid var(--border-strong)",
+  background: "var(--bg)",
   color: "white",
   fontSize: "14px",
   boxSizing: "border-box",

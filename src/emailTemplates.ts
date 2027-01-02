@@ -2,7 +2,8 @@
 // ⚠️ كل نص جاي من العميل (اسم/عنوان/ملاحظات) لازم يمر بـ esc() عشان ما يندسّ HTML بإيميلك
 
 export const SITE_URL = "https://alaqila-store.vercel.app";
-const GOLD = "#b8912f";
+const GOLD = "#CBAE82";      // على الخلفية الداكنة
+const GOLD_INK = "#80603E";  // على الخلفية البيضاء (أوضح للقراءة)
 const DARK = "#14110c";
 
 export function esc(v: unknown): string {
@@ -38,7 +39,7 @@ function shell(title: string, bodyHtml: string): string {
 /** إيميل نصي عادي (تنبيه مخزون / تجربة / رجع متوفر) بنفس الشكل الأنيق */
 export function wrapTextEmailHtml(title: string, text: string, cta?: { href: string; label: string }): string {
   const body = `<div style="white-space:pre-line;">${esc(text)}</div>` +
-    (cta ? `<div style="text-align:center;margin-top:20px;">${button(cta.href, cta.label, GOLD)}</div>` : "");
+    (cta ? `<div style="text-align:center;margin-top:20px;">${button(cta.href, cta.label, GOLD_INK)}</div>` : "");
   return shell(title, body);
 }
 
@@ -48,7 +49,7 @@ export function buildOrderEmailHtml(orderNumber: string, o: any): string {
   const isDelivery = o.deliveryType === "delivery";
   const pay = o.paymentMethod;
   const payBadge =
-    pay === "cod" ? { bg: "#fff4e0", fg: "#a35f00", text: "⚠️ لم يُدفع بعد — كاش عند الاستلام" }
+    pay === "cod" ? { bg: "#f6efe2", fg: "#80603E", text: "⚠️ لم يُدفع بعد — كاش عند الاستلام" }
     : pay === "benefit" ? { bg: "#e5f7ea", fg: "#16793a", text: "✅ تحويل Benefit — الإيصال داخل لوحة التحكم" }
     : { bg: "#e5f7ea", fg: "#16793a", text: "✅ مدفوع من رصيد العميل" };
 
@@ -68,7 +69,7 @@ export function buildOrderEmailHtml(orderNumber: string, o: any): string {
         <div style="font-weight:700;font-size:14px;">${esc(it.name)}</div>
         <div style="color:#8a8167;font-size:12px;">${esc(variant)}${variant ? " · " : ""}الكمية: ${qty}</div>${cust}
       </td>
-      <td style="padding:10px 0;border-bottom:1px solid #eee7d3;text-align:left;white-space:nowrap;font-weight:700;color:${GOLD};vertical-align:top;">${(price * qty).toFixed(3)} BD</td>
+      <td style="padding:10px 0;border-bottom:1px solid #eee7d3;text-align:left;white-space:nowrap;font-weight:700;color:${GOLD_INK};vertical-align:top;">${(price * qty).toFixed(3)} BD</td>
     </tr>`;
   }).join("");
 
@@ -83,7 +84,7 @@ export function buildOrderEmailHtml(orderNumber: string, o: any): string {
   const body = `
     <div style="text-align:center;margin-bottom:16px;">
       <div style="font-size:13px;color:#8a8167;">طلب جديد رقم</div>
-      <div style="font-size:22px;font-weight:800;color:${GOLD};font-family:monospace;direction:ltr;">#${esc(orderNumber)}</div>
+      <div style="font-size:22px;font-weight:800;color:${GOLD_INK};font-family:monospace;direction:ltr;">#${esc(orderNumber)}</div>
       <div style="display:inline-block;margin-top:10px;background:${payBadge.bg};color:${payBadge.fg};font-size:13px;font-weight:700;padding:6px 14px;border-radius:20px;">${payBadge.text}</div>
     </div>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #eee7d3;border-bottom:1px solid #eee7d3;margin-bottom:14px;">
@@ -95,7 +96,7 @@ export function buildOrderEmailHtml(orderNumber: string, o: any): string {
     </table>
     <div style="font-weight:800;font-size:15px;margin:6px 0;">📦 المنتجات</div>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${itemsHtml}${feeRow}${discRow}${balRow}
-      <tr><td colspan="2" style="padding:14px 0 4px;font-weight:800;font-size:16px;">💰 الإجمالي</td><td style="padding:14px 0 4px;text-align:left;font-weight:800;font-size:20px;color:${GOLD};white-space:nowrap;">${Number(o.total || 0).toFixed(3)} BD</td></tr>
+      <tr><td colspan="2" style="padding:14px 0 4px;font-weight:800;font-size:16px;">💰 الإجمالي</td><td style="padding:14px 0 4px;text-align:left;font-weight:800;font-size:20px;color:${GOLD_INK};white-space:nowrap;">${Number(o.total || 0).toFixed(3)} BD</td></tr>
     </table>
     <div style="text-align:center;margin-top:22px;">
       ${button(waLink(c.phone), "💬 تواصل مع العميل على واتساب", "#25a244")}
@@ -116,14 +117,14 @@ export function buildStatusEmailHtml(o: { orderNumber: string; customerName: str
     <div style="font-size:16px;font-weight:700;">مرحباً ${esc(o.customerName || "عميلنا")} 👋</div>
     <div style="text-align:center;margin:18px 0;">
       <div style="font-size:13px;color:#8a8167;">رقم طلبك</div>
-      <div style="font-size:22px;font-weight:800;color:${GOLD};font-family:monospace;direction:ltr;">#${esc(o.orderNumber)}</div>
+      <div style="font-size:22px;font-weight:800;color:${GOLD_INK};font-family:monospace;direction:ltr;">#${esc(o.orderNumber)}</div>
       <div style="display:inline-block;margin-top:10px;background:${badge.bg};color:${badge.fg};font-size:15px;font-weight:800;padding:8px 20px;border-radius:20px;">${esc(o.statusLabel)}</div>
     </div>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #eee7d3;border-bottom:1px solid #eee7d3;margin-bottom:14px;">
       <tr><td style="padding:9px 0;color:#8a8167;font-size:13px;">💳 حالة الدفع</td><td style="padding:9px 0;font-weight:600;font-size:14px;">${esc(o.paymentLabel)}</td></tr>
-      <tr><td style="padding:9px 0;color:#8a8167;font-size:13px;">💰 الإجمالي</td><td style="padding:9px 0;font-weight:800;font-size:16px;color:${GOLD};">${Number(o.total || 0).toFixed(3)} BD</td></tr>
+      <tr><td style="padding:9px 0;color:#8a8167;font-size:13px;">💰 الإجمالي</td><td style="padding:9px 0;font-weight:800;font-size:16px;color:${GOLD_INK};">${Number(o.total || 0).toFixed(3)} BD</td></tr>
     </table>
     <div style="color:#444;">${note}</div>
-    <div style="text-align:center;margin-top:20px;">${button(`${SITE_URL}/track/${encodeURIComponent(o.orderNumber)}`, "📍 تتبع طلبك", GOLD)}</div>`;
+    <div style="text-align:center;margin-top:20px;">${button(`${SITE_URL}/track/${encodeURIComponent(o.orderNumber)}`, "📍 تتبع طلبك", GOLD_INK)}</div>`;
   return shell("تحديث حالة طلبك", body);
 }

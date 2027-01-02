@@ -2,11 +2,8 @@ import { useEffect, useState, useRef } from "react";
 import { collection, query, where, onSnapshot, orderBy, limit } from "firebase/firestore";
 import { db } from "./firebase";
 import { useNavigate } from "react-router-dom";
+import { STATUS_COLORS as statusColors, statusLabel } from "./orderStatus";
 
-const statusColors: Record<string,string> = {
-  pending:"#f59e0b", confirmed:"#22c55e", on_the_way:"#3b82f6",
-  delivered:"#8b5cf6", collected:"#8b5cf6", rejected:"#ef4444",
-};
 
 export default function Notifications() {
   const [pendingOrders, setPendingOrders] = useState<any[]>([]);
@@ -85,7 +82,7 @@ export default function Notifications() {
         <button
           onClick={() => setSoundEnabled(!soundEnabled)}
           className="btn-3d"
-          style={{ padding:"7px 14px", background:soundEnabled?"rgba(212,175,55,0.1)":"transparent", border:`1px solid ${soundEnabled?"var(--gold-border)":"var(--border)"}`, borderRadius:"var(--radius-sm)", color:soundEnabled?"var(--gold)":"var(--text-muted)", cursor:"pointer", fontSize:"12px", fontWeight:"600", fontFamily:"inherit" }}>
+          style={{ padding:"7px 14px", background:soundEnabled?"rgba(203,174,130,0.1)":"transparent", border:`1px solid ${soundEnabled?"var(--gold-border)":"var(--border)"}`, borderRadius:"var(--radius-sm)", color:soundEnabled?"var(--gold)":"var(--text-muted)", cursor:"pointer", fontSize:"12px", fontWeight:"600", fontFamily:"inherit" }}>
           {soundEnabled ? "🔊 صوت مفعّل" : "🔇 صوت معطّل"}
         </button>
       </div>
@@ -93,16 +90,16 @@ export default function Notifications() {
       {/* Pending alerts */}
       {pendingOrders.length > 0 && (
         <div style={{ marginBottom:"20px" }}>
-          <p className="section-title" style={{ color:"#f59e0b" }}>⚠️ طلبات تنتظر مراجعتك</p>
+          <p className="section-title" style={{ color:"#CBAE82" }}>⚠️ طلبات تنتظر مراجعتك</p>
           <div style={{ display:"flex", flexDirection:"column", gap:"8px" }}>
             {pendingOrders.map(order => (
               <div key={order.id}
-                style={{ background:"rgba(245,158,11,0.06)", border:"1px solid rgba(245,158,11,0.25)", borderRadius:"var(--radius)", padding:"14px 16px", display:"flex", justifyContent:"space-between", alignItems:"center", gap:"12px", cursor:"pointer", transition:"var(--transition)" }}
+                style={{ background:"rgba(203,174,130,0.06)", border:"1px solid rgba(203,174,130,0.25)", borderRadius:"var(--radius)", padding:"14px 16px", display:"flex", justifyContent:"space-between", alignItems:"center", gap:"12px", cursor:"pointer", transition:"var(--transition)" }}
                 onClick={() => navigate("/manage-store-aqeela")}
-                onMouseEnter={e => e.currentTarget.style.background="rgba(245,158,11,0.1)"}
-                onMouseLeave={e => e.currentTarget.style.background="rgba(245,158,11,0.06)"}>
+                onMouseEnter={e => e.currentTarget.style.background="rgba(203,174,130,0.1)"}
+                onMouseLeave={e => e.currentTarget.style.background="rgba(203,174,130,0.06)"}>
                 <div>
-                  <p style={{ color:"#f59e0b", fontWeight:"700", fontSize:"14px", margin:0 }}><bdi dir="ltr">#{order.orderNumber}</bdi></p>
+                  <p style={{ color:"#CBAE82", fontWeight:"700", fontSize:"14px", margin:0 }}><bdi dir="ltr">#{order.orderNumber}</bdi></p>
                   <p style={{ color:"var(--text-muted)", fontSize:"11px", margin:"3px 0 0" }}>
                     {order.customer?.name} · {timeAgo(order.createdAt)}
                   </p>
@@ -141,7 +138,7 @@ export default function Notifications() {
               </div>
               <span style={{ color:"var(--text-muted)", fontSize:"11px", flexShrink:0 }}>{timeAgo(order.createdAt)}</span>
               <span style={{ background:c+"22", color:c, fontSize:"10px", padding:"2px 7px", borderRadius:"99px", border:`1px solid ${c}33`, flexShrink:0, fontWeight:"700" }}>
-                {order.status}
+                {statusLabel(order)}
               </span>
             </div>
           );

@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { doc, updateDoc, getDoc, collection, query, where, getDocs, increment, onSnapshot, serverTimestamp } from "firebase/firestore";
+import { doc, updateDoc, getDoc, collection, query, where, increment, onSnapshot, serverTimestamp } from "firebase/firestore";
 import { db } from "./firebase";
 import { useAuth } from "./AuthContext";
 import { useToast } from "./Toast";
+import { STATUS_COLORS as statusColors, statusLabel } from "./orderStatus";
 import pendingIcon from "./assets/icons/pending.png";
 import confirmedIcon from "./assets/icons/confirmed.png";
 import onTheWayIcon from "./assets/icons/on_the_way.png";
@@ -26,12 +27,8 @@ const pickupSteps = [
   { key:"confirmed", label:"تم التأكيد",      icon:confirmedIcon },
   { key:"collected", label:"تم الاستلام",     icon:collectedIcon },
 ];
-const statusColors: Record<string,string> = {
-  pending:"#f59e0b", confirmed:"#22c55e", on_the_way:"#3b82f6",
-  delivered:"#8b5cf6", collected:"#8b5cf6", rejected:"#ef4444",
-};
 const returnStatusLabels: Record<string,string> = { pending:"⏳ قيد المراجعة", approved:"✅ تمت الموافقة", rejected:"❌ مرفوض" };
-const returnStatusColors: Record<string,string> = { pending:"#f59e0b", approved:"#22c55e", rejected:"#ef4444" };
+const returnStatusColors: Record<string,string> = { pending:"#CBAE82", approved:"#22c55e", rejected:"#ef4444" };
 
 const trustFeatures = [
   { icon:customerServiceIcon, title:"دعم على مدار الساعة", desc:"فريق الدعم جاهز لمساعدتك 24/7" },
@@ -89,16 +86,13 @@ function TrackOrder() {
       list.sort((a,b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
       setMyOrders(list); setOrdersLoading(false);
     }, () => { setMyOrders([]); setOrdersLoading(false); });
-    (async () => {
-      setReturnsLoading(true);
-      try {
-        const q = query(collection(db,"returnRequests"), where("userId","==",user.uid));
-        const snap = await getDocs(q);
-        setMyReturns(snap.docs.map(d => ({ id:d.id, ...d.data() })));
-      } catch { setMyReturns([]); }
-      finally { setReturnsLoading(false); }
-    })();
-    return () => unsubOrders();
+    setReturnsLoading(true);
+    const unsubReturns = onSnapshot(query(collection(db,"returnRequests"), where("userId","==",user.uid)), (snap) => {
+      const list = snap.docs.map(d => ({ id:d.id, ...d.data() })) as any[];
+      list.sort((a,b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
+      setMyReturns(list); setReturnsLoading(false);
+    }, () => { setMyReturns([]); setReturnsLoading(false); });
+    return () => { unsubOrders(); unsubReturns(); };
   }, [orderNumber, user, authLoading]);
 
   const handleCancel = async () => {
@@ -106,7 +100,8 @@ function TrackOrder() {
     if (!window.confirm("هل أنت متأكد من إلغاء الطلب؟")) return;
     setCancelling(true);
     try {
-      // ✅ الكمية تُخصم فوراً وقت الطلب الآن — لو الطلب لسا اتخصمت كميته، نرجعها للمخزون وقت الإلغاء
+      // ✅ نلغي الطلب أول، وبعدين نرجّع الكمية — لو الإلغاء انرفض (الأدمن قبل الطلب بنفس اللحظة) ما ينحسب المخزون زيادة
+      await updateDoc(doc(db,"orders",order.id), { status: "rejected", cancelledBy: "customer", cancelledAt: serverTimestamp() });
       if (order.stockDeducted) {
         for (const item of (order.items || [])) {
           if (!item?.id || item.customizable) continue;
@@ -115,9 +110,8 @@ function TrackOrder() {
           } catch { /* نكمل حتى لو فشل إرجاع منتج معيّن */ }
         }
       }
-      await updateDoc(doc(db,"orders",order.id), { status: "rejected", cancelledBy: "customer", cancelledAt: serverTimestamp() });
       setOrder({ ...order, status: "rejected", cancelledBy: "customer" });
-      showToast("تم إلغاء الطلب وإرجاع الكمية للمخزون ✅", "info");
+      showToast(Number(order.balanceDiscount) > 0 ? "تم إلغاء الطلب ✅ — رصيدك المستخدم يرجع بعد مراجعة المتجر" : "تم إلغاء الطلب ✅", "info");
     } catch {
       showToast("فشل الإلغاء، حاول مجدداً ❌", "error");
     } finally {
@@ -142,7 +136,7 @@ function TrackOrder() {
       <div style={{
         position:"relative", overflow:"hidden", textAlign:"center",
         padding:"70px 20px 50px",
-        background:"radial-gradient(ellipse at 50% 0%, rgba(184,150,46,0.12) 0%, transparent 65%)",
+        background:"radial-gradient(ellipse at 50% 0%, rgba(203,174,130,0.12) 0%, transparent 65%)",
         borderBottom:"1px solid var(--border)",
       }}>
         <span style={{ position:"absolute", top:"20%", left:"12%", color:"var(--gold)", fontSize:"18px", opacity:0.5 }}>✦</span>
@@ -202,7 +196,7 @@ function TrackOrder() {
               <div style={{ fontSize:"48px", marginBottom:"12px" }}>📭</div>
               <p style={{ color:"var(--text)", fontSize:"16px", fontWeight:"700" }}>ما عندك طلبات حالية</p>
               <p style={{ color:"var(--text-muted)", fontSize:"13px", marginTop:"6px", marginBottom:"20px" }}>الطلبات اللي وصلتك تلقينها بصفحة "طلباتي"</p>
-              <button onClick={() => navigate("/shop")} className="btn-gold btn-3d">تصفح المتجر ✨</button>
+              <button onClick={() => navigate("/shop")} className="btn-gold btn-3d">تصفح المتجر ✦</button>
             </div>
           )}
 
@@ -211,7 +205,7 @@ function TrackOrder() {
               {activeOrders.map((o, i) => {
                 const c = statusColors[o.status] || "#888";
                 const oSteps = o.deliveryType === "pickup" ? pickupSteps : deliverySteps;
-                const label = oSteps.find(s => s.key === o.status)?.label || "مرفوض";
+                const label = oSteps.find(s => s.key === o.status)?.label || statusLabel(o);
                 return (
                   <div key={o.id} onClick={() => navigate(`/track/${o.orderNumber}`)}
                     className="card animate-slideUp btn-3d" style={{ animationDelay:`${i*0.04}s`, padding:"18px", cursor:"pointer", display:"flex", justifyContent:"space-between", alignItems:"center", gap:"12px", flexWrap:"wrap" }}>
@@ -324,7 +318,7 @@ function TrackOrder() {
                   {steps.find(s=>s.key===order.status)?.icon
                     ? <img src={steps.find(s=>s.key===order.status)!.icon} alt="" style={{ width:"14px", height:"14px", objectFit:"contain", filter:"invert(1)" }} />
                     : "❌"}
-                  {steps.find(s=>s.key===order.status)?.label || "مرفوض"}
+                  {steps.find(s=>s.key===order.status)?.label || statusLabel(order)}
                 </span>
               </div>
             </div>
@@ -332,13 +326,13 @@ function TrackOrder() {
             {/* Rejection */}
             {order.status==="rejected" && (
               <div style={{ background:"rgba(239,68,68,0.08)", border:"1px solid rgba(239,68,68,0.3)", borderRadius:"var(--radius)", padding:"16px", color:"#ef4444", fontSize:"13px", lineHeight:1.6 }}>
-                ⚠️ تم رفض/إلغاء الطلب. يرجى التواصل معنا عبر واتساب لمعرفة التفاصيل.
+                {order.cancelledBy === "customer" ? "ألغيتِ هذا الطلب. لو تبينه من جديد تقدرين تطلبينه من المتجر." : "⚠️ تم رفض الطلب. يرجى التواصل معنا عبر واتساب لمعرفة التفاصيل."}
               </div>
             )}
 
             {/* Loyalty badge on completion */}
             {isDone && order.loyaltyAwarded && (
-              <div style={{ background:"linear-gradient(135deg,rgba(212,175,55,0.12),rgba(212,175,55,0.04))", border:"1px solid var(--gold-border)", borderRadius:"var(--radius)", padding:"16px", display:"flex", gap:"14px", alignItems:"center" }}>
+              <div style={{ background:"linear-gradient(135deg,rgba(203,174,130,0.12),rgba(203,174,130,0.04))", border:"1px solid var(--gold-border)", borderRadius:"var(--radius)", padding:"16px", display:"flex", gap:"14px", alignItems:"center" }}>
                 <div style={{ fontSize:"32px" }}>🎁</div>
                 <div>
                   <p style={{ color:"var(--gold)", fontWeight:"800", fontSize:"14px", margin:0 }}>تم إضافة مكافأة لرصيدك!</p>
@@ -438,7 +432,7 @@ function TrackOrder() {
                     </div>
 
                     <div style={{ textAlign:"center", marginTop:"16px", paddingTop:"12px", borderTop:"1px solid var(--border)" }}>
-                      <p style={{ color:"var(--gold)", fontSize:"12px", fontWeight:"700", margin:0 }}>شكراً لتسوقك معنا ✨</p>
+                      <p style={{ color:"var(--gold)", fontSize:"12px", fontWeight:"700", margin:0 }}>شكراً لتسوقك معنا ✦</p>
                       <p style={{ color:"var(--text-muted)", fontSize:"10px", margin:"4px 0 0" }}>العقيلة للمجوهرات</p>
                     </div>
                   </div>
@@ -463,7 +457,7 @@ function TrackOrder() {
                           border:`2px solid ${done||current?"var(--gold)":"var(--border)"}`,
                           display:"flex", alignItems:"center", justifyContent:"center",
                           fontSize:"16px", color:done||current?"#000":"var(--text-muted)",
-                          boxShadow:current?"0 0 16px rgba(212,175,55,0.5)":"none",
+                          boxShadow:current?"0 0 16px rgba(203,174,130,0.5)":"none",
                           transition:"0.3s",
                         }}>
                           {done ? "✓" : <img src={step.icon} alt="" style={{ width:"16px", height:"16px", objectFit:"contain", filter:current?"none":"invert(1)" }} />}
@@ -525,7 +519,7 @@ function TrackOrder() {
             </div>
 
             {order.deliveryType==="pickup" && order.status==="confirmed" && (
-              <div style={{ background:"rgba(245,158,11,0.06)", border:"1px solid rgba(245,158,11,0.25)", borderRadius:"var(--radius-sm)", padding:"12px 14px", color:"#f59e0b", fontSize:"13px" }}>
+              <div style={{ background:"rgba(203,174,130,0.06)", border:"1px solid rgba(203,174,130,0.25)", borderRadius:"var(--radius-sm)", padding:"12px 14px", color:"#CBAE82", fontSize:"13px" }}>
                 📞 سيتواصل معك البائع قريباً لتحديد وقت الاستلام
               </div>
             )}
@@ -540,14 +534,14 @@ function TrackOrder() {
 
             {/* Show message if confirmed+ that cancellation is not possible */}
             {order.status !== "pending" && order.status !== "rejected" && !isDone && (
-              <div style={{ background:"rgba(245,158,11,0.06)", border:"1px solid rgba(245,158,11,0.25)", borderRadius:"var(--radius-sm)", padding:"10px 14px", color:"#f59e0b", fontSize:"12px", textAlign:"center", display:"flex", alignItems:"center", justifyContent:"center", gap:"6px" }}>
+              <div style={{ background:"rgba(203,174,130,0.06)", border:"1px solid rgba(203,174,130,0.25)", borderRadius:"var(--radius-sm)", padding:"10px 14px", color:"#CBAE82", fontSize:"12px", textAlign:"center", display:"flex", alignItems:"center", justifyContent:"center", gap:"6px" }}>
                 <img src={encryptedIcon} alt="" style={{ width:"13px", height:"13px", objectFit:"contain", filter:"invert(1)" }} /> لا يمكن إلغاء الطلب بعد قبوله
               </div>
             )}
 
             {/* ✅ الطلب المكتمل (وصل/استُلم) — طلب الإرجاع صار يُدار من صفحة "طلباتي" بدل هنا */}
             {isDone && (
-              <div style={{ background:"rgba(212,175,55,0.06)", border:"1px solid var(--gold-border)", borderRadius:"var(--radius-sm)", padding:"10px 14px", color:"var(--gold)", fontSize:"12px", textAlign:"center" }}>
+              <div style={{ background:"rgba(203,174,130,0.06)", border:"1px solid var(--gold-border)", borderRadius:"var(--radius-sm)", padding:"10px 14px", color:"var(--gold)", fontSize:"12px", textAlign:"center" }}>
                 هذا الطلب وصلك ✅ — لو فيه خلل أو تبين ترجعينه، روحي لصفحة <span onClick={()=>navigate("/orders")} style={{ textDecoration:"underline", cursor:"pointer", fontWeight:"700" }}>طلباتي</span>
               </div>
             )}

@@ -12,7 +12,7 @@ const CATEGORIES = [
   { value: "brooch",   label: "📌 بروش" },
   { value: "bracelet", label: "💫 أساور" },
   { value: "necklace", label: "📿 سلسال" },
-  { value: "other",    label: "✨ أخرى" },
+  { value: "other",    label: "✦ أخرى" },
 ];
 
 // ✅ حقول جاهزة تلقائياً حسب النوع — الأدمن ما يحتاج يبنيها يدوياً
@@ -178,7 +178,7 @@ export default function CustomizationManager() {
             <div style={{ position:"relative" }}>
               {(() => {
                 const cover = getCoverMedia(p);
-                if (!cover) return <div style={{ width:"100%", height:"140px", background:"#1a1a2a", display:"flex", alignItems:"center", justifyContent:"center", color:"#444" }}>لا صورة</div>;
+                if (!cover) return <div style={{ width:"100%", height:"140px", background:"var(--bg-elevated)", display:"flex", alignItems:"center", justifyContent:"center", color:"var(--text-muted)" }}>لا صورة</div>;
                 return cover.type === "video"
                   ? <video src={cover.src} autoPlay muted loop playsInline preload="metadata" style={{ width:"100%", height:"140px", objectFit:"cover" }} />
                   : <img src={cover.src} alt={p.name} loading="lazy" style={{ width:"100%", height:"140px", objectFit:"cover" }} />;
@@ -188,14 +188,14 @@ export default function CustomizationManager() {
                   🖼️ {p.images.length} صور
                 </div>
               )}
-              <div style={{ position:"absolute", top:"6px", right:"6px", background:"rgba(184,150,46,0.92)", color:"#000", padding:"3px 9px", borderRadius:"6px", fontSize:"10px", fontWeight:"800" }}>🎨 صياغة حسب الطلب</div>
+              <div style={{ position:"absolute", top:"6px", right:"6px", background:"rgba(203,174,130,0.92)", color:"#000", padding:"3px 9px", borderRadius:"6px", fontSize:"10px", fontWeight:"800" }}>🎨 صياغة حسب الطلب</div>
             </div>
             <div style={{ padding:"11px" }}>
               <h4 style={{ color:"var(--gold)", margin:"0 0 3px", fontSize:"13px", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{p.name}</h4>
               <p style={{ color:"var(--text-muted)", margin:"0 0 8px", fontSize:"11px" }}>{(p.customFields||[]).length} حقل تخصيص · {p.price} BD</p>
               <div style={{ display:"flex", gap:"5px" }}>
                 <button onClick={() => openEdit(p)} className="btn-3d"
-                  style={{ flex:1, padding:"6px", background:"rgba(212,175,55,0.1)", color:"var(--gold)", border:"1px solid var(--gold-border)", borderRadius:"7px", cursor:"pointer", fontSize:"11px", fontWeight:"700" }}>
+                  style={{ flex:1, padding:"6px", background:"rgba(203,174,130,0.1)", color:"var(--gold)", border:"1px solid var(--gold-border)", borderRadius:"7px", cursor:"pointer", fontSize:"11px", fontWeight:"700" }}>
                   ✏️ تعديل
                 </button>
                 <button onClick={() => handleDelete(p.id, p.name)} className="btn-3d"
@@ -215,7 +215,7 @@ export default function CustomizationManager() {
             style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.85)", backdropFilter:"blur(10px)", zIndex:500 }} />
           <div style={{ position:"fixed", inset:0, zIndex:501, overflowY:"auto", padding:"40px 16px" }}>
             <div onClick={e => e.stopPropagation()}
-              style={{ background:"#0a0d1a", border:"1px solid rgba(212,175,55,0.25)", borderRadius:"22px", padding:"28px 24px", width:"100%", maxWidth:"560px", margin:"0 auto", direction:"rtl", boxShadow:"0 32px 80px rgba(0,0,0,0.8)" }}>
+              style={{ background:"var(--bg-2)", border:"1px solid rgba(203,174,130,0.25)", borderRadius:"22px", padding:"28px 24px", width:"100%", maxWidth:"560px", margin:"0 auto", direction:"rtl", boxShadow:"0 32px 80px rgba(0,0,0,0.8)" }}>
 
               <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:"22px" }}>
                 <h3 style={{ color:"var(--gold)", margin:0, fontSize:"16px", fontWeight:"800" }}>
@@ -240,7 +240,7 @@ export default function CustomizationManager() {
                     <label style={lbl}>النوع</label>
                     <select value={form.category}
                       onChange={e => setForm(f => ({ ...f, category: e.target.value, customFields: PRESET_FIELDS[e.target.value].map(field => ({ ...field })) }))}
-                      className="inp" style={{ background:"#0B0F1A" }}>
+                      className="inp" style={{ background:"var(--bg)" }}>
                       {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
                     </select>
                   </div>
@@ -268,13 +268,13 @@ export default function CustomizationManager() {
                           )}
                           <input value={url}
                             onChange={e => setForm(f => ({ ...f, images: f.images.map((v, idx) => idx === i ? e.target.value : v) }))}
-                            placeholder="https://..." className="inp" style={{ flex:1, borderColor: pageLinkWarning ? "#f59e0b" : undefined }} dir="ltr" />
+                            placeholder="https://..." className="inp" style={{ flex:1, borderColor: pageLinkWarning ? "#CBAE82" : undefined }} dir="ltr" />
                           {i === 0 && <span style={{ background:"var(--gold-dim)", color:"var(--gold)", fontSize:"10px", fontWeight:"700", padding:"4px 8px", borderRadius:"6px", whiteSpace:"nowrap" }}>غلاف</span>}
                           <button onClick={() => setForm(f => ({ ...f, images: f.images.length > 1 ? f.images.filter((_, idx) => idx !== i) : [""] }))} className="btn-3d"
                             style={{ background:"rgba(239,68,68,0.08)", color:"#ef4444", border:"1px solid rgba(239,68,68,0.25)", borderRadius:"7px", cursor:"pointer", fontSize:"12px", padding:"8px 10px", flexShrink:0 }}>🗑️</button>
                         </div>
                         {pageLinkWarning && (
-                          <p style={{ color:"#f59e0b", fontSize:"11px", margin:"4px 0 0 48px" }}>
+                          <p style={{ color:"#CBAE82", fontSize:"11px", margin:"4px 0 0 48px" }}>
                             ⚠️ هذا رابط صفحة العرض مو رابط الصورة المباشر — {pageLinkWarning}
                           </p>
                         )}
@@ -282,7 +282,7 @@ export default function CustomizationManager() {
                     );})}
                   </div>
                   <button onClick={() => setForm(f => ({ ...f, images: [...f.images, ""] }))} className="btn-3d"
-                    style={{ marginTop:"8px", padding:"8px 14px", background:"rgba(184,150,46,0.08)", color:"var(--gold)", border:"1px solid var(--gold-border)", borderRadius:"8px", cursor:"pointer", fontSize:"12px", fontWeight:"700" }}>
+                    style={{ marginTop:"8px", padding:"8px 14px", background:"rgba(203,174,130,0.08)", color:"var(--gold)", border:"1px solid var(--gold-border)", borderRadius:"8px", cursor:"pointer", fontSize:"12px", fontWeight:"700" }}>
                     + إضافة رابط صورة
                   </button>
                 </div>
@@ -336,7 +336,7 @@ export default function CustomizationManager() {
                     ))}
                   </div>
                   <button onClick={() => setForm(f => ({ ...f, customFields: [...f.customFields, { label:"", required:true }] }))} className="btn-3d"
-                    style={{ marginTop:"8px", padding:"8px 14px", background:"rgba(184,150,46,0.08)", color:"var(--gold)", border:"1px solid var(--gold-border)", borderRadius:"8px", cursor:"pointer", fontSize:"12px", fontWeight:"700" }}>
+                    style={{ marginTop:"8px", padding:"8px 14px", background:"rgba(203,174,130,0.08)", color:"var(--gold)", border:"1px solid var(--gold-border)", borderRadius:"8px", cursor:"pointer", fontSize:"12px", fontWeight:"700" }}>
                     + إضافة حقل
                   </button>
                 </div>
@@ -351,7 +351,7 @@ export default function CustomizationManager() {
               <div style={{ display:"flex", gap:"10px", marginTop:"22px" }}>
                 <button onClick={handleSave} disabled={saving} className="btn-gold"
                   style={{ flex:1, padding:"13px", fontSize:"14px", opacity:saving?0.6:1, cursor:saving?"not-allowed":"pointer" }}>
-                  {saving ? "جاري الحفظ..." : editId ? "💾 حفظ التعديلات" : "✨ إضافة المنتج"}
+                  {saving ? "جاري الحفظ..." : editId ? "💾 حفظ التعديلات" : "✦ إضافة المنتج"}
                 </button>
                 <button onClick={closeForm} className="btn-ghost" style={{ padding:"13px 20px" }}>إلغاء</button>
               </div>

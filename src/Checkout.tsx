@@ -7,6 +7,8 @@ import { useToast } from "./Toast";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 import AuthGateModal from "./AuthGateModal";
+import { currentUnitPrice, stockOf } from "./pricing";
+import { loadStoreSettings } from "./useStoreSettings";
 import { notifyAdmin, buildOrderMessage, buildOrderEmailHtml, compressImageToDataUrl } from "./notify";
 import fastDeliveryIcon from "./assets/icons/fast-delivery.png";
 import qualityIcon from "./assets/icons/quality.png";
@@ -34,7 +36,7 @@ const steps = [
 ];
 
 export default function Checkout() {
-  const { cart, clearCart, coupon, clearCoupon } = useContext(CartContext);
+  const { cart, setCart, clearCart, coupon, clearCoupon } = useContext(CartContext);
   const { user, profile, refreshProfile, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const { showToast } = useToast();
@@ -60,16 +62,30 @@ export default function Checkout() {
   // scroll للأعلى عند فتح الصفحة
   useEffect(() => { window.scrollTo({ top: 0, behavior: "smooth" }); }, []);
 
+  // ✅ لو الملف الشخصي وصل بعد فتح الصفحة، نعبّي الحقول الفاضية منه
+  useEffect(() => {
+    if (!profile) return;
+    setName((v: string) => v || profile.name || "");
+    setPhone((v: string) => v || profile.phone || "");
+    setAddress((v: string) => v || profile.address || "");
+  }, [profile]);
+
   useEffect(() => {
     getDoc(doc(db,"settings","store")).then(snap => { if (snap.exists()) setStoreSettings(snap.data()); }).catch(()=>{});
   }, []);
 
   const DELIVERY_FEE   = Number(storeSettings.deliveryFee ?? 2);
   const subtotal        = cart.reduce((s:number,i:any)=>s+(i.price||0)*(i.quantity||0),0);
-  const delivFee         = delivery==="delivery" ? DELIVERY_FEE : 0;
+  const freeMin          = Number(storeSettings.freeDeliveryMin || 0);
+  const freeDelivery     = freeMin > 0 && subtotal >= freeMin;
+  const delivFee         = delivery==="delivery" && !freeDelivery ? DELIVERY_FEE : 0;
+  const minOrder         = Number(storeSettings.minOrder || 0);
   const couponDiscount   = coupon ? Math.min(coupon.discount, subtotal) : 0;
   const balance          = profile?.balance || 0;
-  const balanceDiscount  = useBalance ? Math.min(balance, Math.max(0, subtotal+delivFee-couponDiscount)) : 0;
+  const dueBeforeBalance = Math.max(0, subtotal+delivFee-couponDiscount);
+  // ✅ "الدفع بالرصيد" لازم يخصم الرصيد فعلاً — كان يخصم بس لو فُعّل زر "استخدام الرصيد"
+  const applyBalance     = useBalance || payment==="balance";
+  const balanceDiscount  = applyBalance ? Math.min(balance, dueBeforeBalance) : 0;
   const total             = Math.max(0, subtotal+delivFee-couponDiscount-balanceDiscount);
 
   // ✅ الحد الأقصى 600KB — الإيصال يُحفظ base64 مؤقتاً داخل مستند الطلب بفايرستور،
@@ -90,7 +106,8 @@ export default function Checkout() {
     if (!name.trim())        return "أدخل اسمك الكامل";
     if (!/^\d{7,12}$/.test(phone.replace(/\s/g,""))) return "رقم الهاتف غير صحيح";
     if (delivery==="delivery" && !address.trim()) return "أدخل العنوان";
-    if (payment==="balance" && balance < total) return "رصيدك غير كافٍ للدفع الكامل";
+    if (payment==="balance" && balance < dueBeforeBalance) return "رصيدك غير كافٍ للدفع الكامل";
+    if (minOrder > 0 && subtotal < minOrder) return `الحد الأدنى للطلب ${minOrder.toFixed(3)} BD`;
     if (payment==="benefit" && !receiptFile)    return "يجب رفع صورة إيصال الدفع 🧾";
     return null;
   };
@@ -99,26 +116,55 @@ export default function Checkout() {
     const err = validate();
     if (err) { showToast(err,"warning"); return; }
     if (cart.length===0) { showToast("السلة فارغة","warning"); return; }
-    if (!checkRateLimit()) { showToast("انتظر قليلاً قبل إرسال طلب جديد ⏳","warning"); return; }
 
     try {
       setLoading(true);
 
-      // فحص الكمية — بشكل آمن (المنتجات المصنوعة حسب الطلب ما تخضع لمخزون، نتجاوزها)
+      // ✅ فحص السعر والكمية من قاعدة البيانات — السلة محفوظة بالمتصفح وممكن تكون قديمة
+      // (خصم انتهى، سعر تغيّر، منتج انحذف، أو نفس القطعة بسطرين مجموعهم أكثر من المخزون)
       try {
-        for (const item of cart) {
-          if (!item?.id || item.customizable) continue;
-          const snap = await getDoc(doc(db,"products",item.id));
-          if (!snap.exists()) continue;
-          const data:any = snap.data()||{};
-          const size = typeof item.selectedSize==="string" ? item.selectedSize : null;
-          const avail = data.sizes&&size ? (data.sizes[size]||0) : (data.quantity||0);
-          if (avail < (item.quantity||0)) {
-            showToast(`"${item.name}" غير متوفر بالكمية المطلوبة ❌`,"error");
-            setLoading(false); return;
+        const ids: string[] = [...new Set<string>(cart.map((i:any)=>i.id).filter(Boolean))];
+        const snaps = await Promise.all(ids.map(id => getDoc(doc(db,"products",id))));
+        const products = new Map(snaps.map((s, i) => [ids[i], s.exists() ? s.data() as any : null]));
+
+        let changed = false;
+        const fresh = cart.flatMap((item:any) => {
+          const data = products.get(item.id);
+          const price = data ? currentUnitPrice(data, item.selectedNecklaceType) : null;
+          if (price === null) { changed = true; return []; }
+          if (Math.abs(price - Number(item.price)) < 0.0005) return [item];
+          changed = true; return [{ ...item, price }];
+        });
+        if (changed) {
+          setCart(fresh);
+          showToast("تغيّرت أسعار أو توفّر بعض المنتجات — حدّثنا سلتك، راجعيها ثم أكدي","warning");
+          return;
+        }
+
+        for (const id of ids) {
+          const data:any = products.get(id);
+          const wanted = cart.filter((i:any)=>i.id===id).reduce((s:number,i:any)=>s+(i.quantity||0),0);
+          if (stockOf(data) < wanted) {
+            showToast(`"${data.name}" غير متوفر بالكمية المطلوبة ❌`,"error");
+            return;
           }
         }
-      } catch { /* نكمل حتى لو فشل فحص الكمية */ }
+      } catch { /* نكمل حتى لو فشل الفحص (انقطاع مؤقت) */ }
+
+      // ✅ نتأكد إن كود الخصم لسا فعّال وما استُخدم من قبل بهذا الحساب
+      if (coupon) {
+        const settings = await loadStoreSettings(true);
+        const stillValid = settings.couponEnabled && String(settings.couponCode||"").toUpperCase()===coupon.code
+          && Number(settings.couponDiscount||0)===coupon.discount
+          && !(profile?.usedCoupons||[]).includes(coupon.code);
+        if (!stillValid) {
+          clearCoupon();
+          showToast("كود الخصم ما عاد صالح — شلناه، راجعي الإجمالي ثم أكدي","warning");
+          return;
+        }
+      }
+
+      if (!checkRateLimit()) { showToast("انتظر قليلاً قبل إرسال طلب جديد ⏳","warning"); return; }
 
       const hasReceipt = payment==="benefit" && !!receiptFile;
       const orderNumber = generateOrderNumber();
@@ -201,7 +247,7 @@ export default function Checkout() {
       notifyAdmin(`طلب جديد ${orderNumber} — ${Number(total).toFixed(3)} BD`, buildOrderMessage(orderNumber, orderData), buildOrderEmailHtml(orderNumber, orderData));
 
       // خصم الرصيد — مسجلين فقط
-      if (useBalance && balanceDiscount>0 && user) {
+      if (balanceDiscount>0 && user) {
         try {
           await updateDoc(doc(db,"users",user.uid),{balance:increment(-balanceDiscount)});
           refreshProfile();
@@ -233,7 +279,7 @@ export default function Checkout() {
           <p style={{ color:"var(--text-muted)", fontSize:"13px", marginBottom:"18px" }}>
             رقم طلبك: <span style={{ color:"var(--gold)", fontWeight:"700", fontFamily:"monospace" }}><bdi dir="ltr">#{successInfo.orderNumber}</bdi></span>
           </p>
-          <div style={{ background:"rgba(212,175,55,0.06)", border:"1px solid var(--gold-border)", borderRadius:"var(--radius)", padding:"14px 16px", marginBottom:"20px", textAlign:"right" }}>
+          <div style={{ background:"rgba(203,174,130,0.06)", border:"1px solid var(--gold-border)", borderRadius:"var(--radius)", padding:"14px 16px", marginBottom:"20px", textAlign:"right" }}>
             <p style={{ color:"var(--text-dim)", fontSize:"12px", margin:0, lineHeight:1.8 }}>
               📩 راح توصلك تحديثات حالة طلبك على بريدك الإلكتروني. لو ما شفتها بصندوق الوارد، تأكدي من مجلد <strong style={{ color:"var(--gold)" }}>السبام / البريد غير المرغوب فيه</strong>.
             </p>
@@ -283,7 +329,7 @@ export default function Checkout() {
                 background: s.n===1 ? "var(--gold)" : "transparent",
                 color: s.n===1 ? "#000" : "var(--text-muted)",
                 border:`2px solid ${s.n===1 ? "var(--gold)" : "var(--border)"}`,
-                boxShadow: s.n===1 ? "0 0 16px rgba(212,175,55,0.4)" : "none",
+                boxShadow: s.n===1 ? "0 0 16px rgba(203,174,130,0.4)" : "none",
               }}>
                 {s.n}
               </div>
@@ -317,12 +363,15 @@ export default function Checkout() {
               {(["pickup","delivery"] as const).map(d=>(
                 <button key={d} onClick={()=>setDelivery(d)} className="btn-3d"
                   style={{ flex:1, padding:"12px", borderRadius:"var(--radius)", border:`2px solid ${delivery===d?"var(--gold)":"var(--border)"}`, background:delivery===d?"var(--gold-dim)":"transparent", color:delivery===d?"var(--gold)":"var(--text-muted)", cursor:"pointer", fontWeight:"700", fontSize:"13px", fontFamily:"inherit" }}>
-                  {d==="delivery"?`🚚 توصيل (${DELIVERY_FEE} BD)`:"🏪 استلام شخصي"}
+                  {d==="delivery"?(freeDelivery?"🚚 توصيل (مجاني)":`🚚 توصيل (${DELIVERY_FEE} BD)`):"🏪 استلام شخصي"}
                 </button>
               ))}
             </div>
             {delivery===null && (
               <p style={{ color:"var(--amber)", fontSize:"12px", textAlign:"center", margin:0, opacity:0.7 }}>👆 اختر طريقة الاستلام</p>
+            )}
+            {delivery==="delivery" && storeSettings.deliveryNote && (
+              <p style={{ color:"var(--text-dim)", fontSize:"12px", margin:"0 0 10px" }}>ℹ️ {storeSettings.deliveryNote}</p>
             )}
             {delivery==="delivery" && (
               <div style={{ position:"relative" }}>
@@ -331,8 +380,8 @@ export default function Checkout() {
               </div>
             )}
             {delivery==="pickup" && (
-              <p style={{ color:"var(--amber)", fontSize:"12px", background:"rgba(245,158,11,0.06)", padding:"10px 12px", borderRadius:"8px", border:"1px solid rgba(245,158,11,0.2)", margin:0 }}>
-                📞 سيتواصل معك البائع لتحديد وقت الاستلام
+              <p style={{ color:"var(--amber)", fontSize:"12px", background:"rgba(203,174,130,0.06)", padding:"10px 12px", borderRadius:"8px", border:"1px solid rgba(203,174,130,0.2)", margin:0 }}>
+                📞 {storeSettings.pickupNote || "سيتواصل معك البائع لتحديد وقت الاستلام"}
               </p>
             )}
           </Section>
@@ -376,9 +425,9 @@ export default function Checkout() {
 
                   {!receiptPreview ? (
                     <div onClick={()=>fileInputRef.current?.click()}
-                      style={{ border:"2px dashed var(--gold-border)", borderRadius:"var(--radius)", padding:"20px 16px", textAlign:"center", cursor:"pointer", background:"rgba(212,175,55,0.03)", transition:"var(--transition)" }}
-                      onMouseEnter={e=>(e.currentTarget as HTMLDivElement).style.background="rgba(212,175,55,0.07)"}
-                      onMouseLeave={e=>(e.currentTarget as HTMLDivElement).style.background="rgba(212,175,55,0.03)"}>
+                      style={{ border:"2px dashed var(--gold-border)", borderRadius:"var(--radius)", padding:"20px 16px", textAlign:"center", cursor:"pointer", background:"rgba(203,174,130,0.03)", transition:"var(--transition)" }}
+                      onMouseEnter={e=>(e.currentTarget as HTMLDivElement).style.background="rgba(203,174,130,0.07)"}
+                      onMouseLeave={e=>(e.currentTarget as HTMLDivElement).style.background="rgba(203,174,130,0.03)"}>
                       <div style={{ fontSize:"28px", marginBottom:"6px" }}>📷</div>
                       <p style={{ color:"var(--gold)", fontSize:"13px", fontWeight:"600", margin:"0 0 4px" }}>اضغط لرفع صورة الإيصال</p>
                       <p style={{ color:"var(--text-muted)", fontSize:"11px", margin:0 }}>PNG, JPG حتى 600KB</p>
@@ -426,7 +475,7 @@ export default function Checkout() {
 
           {/* مكافأة الرصيد */}
           {storeSettings.loyaltyEnabled && total > 0 && (
-            <div style={{ background:"linear-gradient(135deg,rgba(212,175,55,0.08),rgba(212,175,55,0.02))", border:"1px solid var(--gold-border)", borderRadius:"var(--radius)", padding:"12px 16px", marginBottom:"14px", display:"flex", alignItems:"center", gap:"12px" }}>
+            <div style={{ background:"linear-gradient(135deg,rgba(203,174,130,0.08),rgba(203,174,130,0.02))", border:"1px solid var(--gold-border)", borderRadius:"var(--radius)", padding:"12px 16px", marginBottom:"14px", display:"flex", alignItems:"center", gap:"12px" }}>
               <div style={{ fontSize:"24px" }}>🎁</div>
               <div>
                 <p style={{ color:"var(--gold)", fontSize:"13px", fontWeight:"700", margin:0 }}>ستكسب رصيد مكافأة!</p>
@@ -439,7 +488,7 @@ export default function Checkout() {
 
           <button onClick={handleOrder} disabled={loading} className="btn-gold btn-3d"
             style={{ width:"100%", padding:"16px", fontSize:"16px", opacity:loading?0.6:1, cursor:loading?"not-allowed":"pointer" }}>
-            {loading ? <span className="animate-pulse">جاري الإرسال...</span> : "✨ تأكيد الطلب"}
+            {loading ? <span className="animate-pulse">جاري الإرسال...</span> : "✦ تأكيد الطلب"}
           </button>
 
           <p style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:"6px", color:"var(--text-muted)", fontSize:"11px", marginTop:"14px" }}>
@@ -476,7 +525,7 @@ export default function Checkout() {
               </div>
               {delivery==="delivery" && (
                 <div style={{ display:"flex", justifyContent:"space-between", color:"var(--text-muted)", fontSize:"12px" }}>
-                  <span>🚚 رسوم التوصيل</span><span>{DELIVERY_FEE.toFixed(3)} BD</span>
+                  <span>🚚 رسوم التوصيل</span><span>{freeDelivery ? "مجاني 🎉" : `${delivFee.toFixed(3)} BD`}</span>
                 </div>
               )}
               {couponDiscount>0 && (

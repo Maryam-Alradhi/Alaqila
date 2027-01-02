@@ -13,6 +13,7 @@ import { useToast } from "./Toast";
 function Product() {
   const { id } = useParams();
   const [product, setProduct] = useState<any>(null);
+  const [notFound, setNotFound] = useState(false);
   const navigate = useNavigate();
   const { cart, addToCart } = useContext(CartContext);
   const { isWishlisted, toggleWishlist } = useContext(WishlistContext);
@@ -29,13 +30,23 @@ function Product() {
     setActiveImage(0);
     setRingSize("");
     setSelectedType(null);
+    setProduct(null); setNotFound(false);
     getDoc(doc(db, "products", id)).then(snap => {
       if (snap.exists()) setProduct({ id: snap.id, ...snap.data() });
-    });
+      else setNotFound(true);
+    }).catch(() => setNotFound(true));
   }, [id]);
 
+  if (notFound)
+    return (
+      <div style={{ textAlign: "center", padding: "80px 20px" }}>
+        <h2 style={{ color: "var(--gold)", marginBottom: "8px" }}>المنتج غير موجود</h2>
+        <p style={{ color: "var(--text-muted)", marginBottom: "20px" }}>ممكن يكون انحذف أو الرابط غير صحيح</p>
+        <button onClick={() => navigate("/shop")} className="btn-gold">العودة للمتجر</button>
+      </div>
+    );
   if (!product)
-    return <h2 style={{ color: "#D4AF37", textAlign: "center", marginTop: "80px" }}>جاري التحميل...</h2>;
+    return <h2 style={{ color: "var(--gold)", textAlign: "center", marginTop: "80px" }}>جاري التحميل...</h2>;
 
   // ✅ منتج مصنوع حسب الطلب (customizable) ما يخضع لمخزون إطلاقاً — دايماً متاح للطلب
   const isSoldOut = product.customizable ? false : product.sizes
@@ -47,7 +58,7 @@ function Product() {
     ? Object.values(product.sizes).reduce((s: number, q: any) => s + Number(q), 0)
     : Number(product.quantity ?? 0);
 
-  const stockColor = stockLevel === 0 ? "#ef4444" : stockLevel <= 3 ? "#f59e0b" : "#22c55e";
+  const stockColor = stockLevel === 0 ? "#ef4444" : stockLevel <= 3 ? "#CBAE82" : "#22c55e";
   const stockLabel = stockLevel === 0
     ? "نفذ المخزون"
     : stockLevel <= 3
@@ -123,6 +134,7 @@ function Product() {
     const customization = product.customizable ? buildCustomizationPayload() : undefined;
     addToCart({
       ...product,
+      ...(Number.isFinite(getAvailableStock()) ? { maxStock: getAvailableStock() } : {}),
       ...(needsRingSize ? { selectedSize: ringSize.trim() } : {}),
       ...(needsNecklaceType && selectedType ? { selectedNecklaceType: selectedType.name, price: selectedType.price } : {}),
       ...(!needsNecklaceType && activeDiscount > 0 ? { price: finalPrice } : {}),
@@ -132,11 +144,11 @@ function Product() {
   };
 
   return (
-    <div style={{ background: "#0B0F1A", minHeight: "100vh", padding: "40px 16px", display: "flex", flexDirection: "column", alignItems: "center" }}>
+    <div style={{ background: "var(--bg)", minHeight: "100vh", padding: "40px 16px", display: "flex", flexDirection: "column", alignItems: "center" }}>
       <div style={{
         display: "flex", gap: "40px", flexWrap: "wrap", alignItems: "flex-start",
-        background: "#111", padding: "28px", borderRadius: "20px",
-        border: "1px solid #222", maxWidth: "860px", width: "100%",
+        background: "var(--bg-card)", padding: "28px", borderRadius: "20px",
+        border: "1px solid var(--border)", maxWidth: "860px", width: "100%",
       }}>
         {/* Media */}
         <div style={{ flex: "1 1 280px", maxWidth: "360px", margin: "0 auto" }}>
@@ -145,10 +157,10 @@ function Product() {
               <div style={{ position: "relative" }} onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
                 {activeMedia.type === "video" ? (
                   <video key={activeMedia.src} src={activeMedia.src} autoPlay loop muted playsInline
-                    style={{ width: "100%", aspectRatio: "1", objectFit: "cover", borderRadius: "14px", boxShadow: "0 0 25px rgba(212,175,55,0.25)", opacity: isSoldOut ? 0.4 : 1, transition: "opacity 0.3s ease" }} />
+                    style={{ width: "100%", aspectRatio: "1", objectFit: "cover", borderRadius: "14px", boxShadow: "0 0 25px rgba(203,174,130,0.25)", opacity: isSoldOut ? 0.4 : 1, transition: "opacity 0.3s ease" }} />
                 ) : (
                   <img src={activeMedia.src} alt={product.name}
-                    style={{ width: "100%", aspectRatio: "1", objectFit: "cover", borderRadius: "14px", boxShadow: "0 0 25px rgba(212,175,55,0.25)", opacity: isSoldOut ? 0.4 : 1, transition: "opacity 0.3s ease" }} />
+                    style={{ width: "100%", aspectRatio: "1", objectFit: "cover", borderRadius: "14px", boxShadow: "0 0 25px rgba(203,174,130,0.25)", opacity: isSoldOut ? 0.4 : 1, transition: "opacity 0.3s ease" }} />
                 )}
                 {mediaItems.length > 1 && (
                   <>
@@ -163,7 +175,7 @@ function Product() {
                 <div style={{ display: "flex", gap: "8px", marginTop: "10px", flexWrap: "wrap", justifyContent: "center" }}>
                   {mediaItems.map((m, i) => (
                     <div key={i} onClick={() => setActiveImage(i)}
-                      style={{ width: "56px", height: "56px", borderRadius: "8px", cursor: "pointer", border: activeImage === i ? "2px solid #D4AF37" : "2px solid transparent", opacity: activeImage === i ? 1 : 0.65, transition: "all 0.2s", overflow: "hidden", position: "relative", background: "#000" }}>
+                      style={{ width: "56px", height: "56px", borderRadius: "8px", cursor: "pointer", border: activeImage === i ? "2px solid var(--gold)" : "2px solid transparent", opacity: activeImage === i ? 1 : 0.65, transition: "all 0.2s", overflow: "hidden", position: "relative", background: "#000" }}>
                       {m.type === "video" ? (
                         <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "18px" }}>🎬</div>
                       ) : (
@@ -175,7 +187,7 @@ function Product() {
               )}
             </>
           ) : (
-            <div style={{ width: "100%", aspectRatio: "1", borderRadius: "14px", background: "#1a1a1a", display: "flex", alignItems: "center", justifyContent: "center", color: "#555" }}>
+            <div style={{ width: "100%", aspectRatio: "1", borderRadius: "14px", background: "var(--bg-elevated)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)" }}>
               لا توجد صورة
             </div>
           )}
@@ -184,19 +196,19 @@ function Product() {
         {/* Details */}
         <div style={{ color: "white", flex: "1 1 240px" }}>
           <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "10px" }}>
-            <h1 className="font-display" style={{ color: "#D4AF37", marginBottom: "8px", fontSize: "clamp(20px,4vw,28px)" }}>{product.name}</h1>
+            <h1 className="font-display" style={{ color: "var(--gold)", marginBottom: "8px", fontSize: "clamp(20px,4vw,28px)" }}>{product.name}</h1>
             <button onClick={() => toggleWishlist(product.id)} className="btn-3d"
-              style={{ flexShrink: 0, width: "38px", height: "38px", borderRadius: "50%", background: "rgba(255,255,255,0.06)", border: "1px solid #333", color: isWishlisted(product.id) ? "#ef4444" : "#aaa", cursor: "pointer", fontSize: "18px", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              style={{ flexShrink: 0, width: "38px", height: "38px", borderRadius: "50%", background: "rgba(255,255,255,0.06)", border: "1px solid var(--border-strong)", color: isWishlisted(product.id) ? "#ef4444" : "var(--text-dim)", cursor: "pointer", fontSize: "18px", display: "flex", alignItems: "center", justifyContent: "center" }}>
               {isWishlisted(product.id) ? "♥" : "♡"}
             </button>
           </div>
-          <h2 style={{ color: "#ccc", marginBottom: "12px", fontSize: "clamp(16px,3vw,22px)", display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+          <h2 style={{ color: "var(--text)", marginBottom: "12px", fontSize: "clamp(16px,3vw,22px)", display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             {needsNecklaceType ? (
               !selectedType ? `يبدأ من ${displayPrice} BD` : `${displayPrice} BD`
             ) : activeDiscount > 0 ? (
               <>
                 <span style={{ background: "rgba(239,68,68,0.15)", color: "#ef4444", fontSize: "12px", fontWeight: "800", padding: "2px 8px", borderRadius: "6px" }}>-{activeDiscount}%</span>
-                <span style={{ color: "#888", textDecoration: "line-through", fontSize: "15px" }}>{product.price} BD</span>
+                <span style={{ color: "var(--text-muted)", textDecoration: "line-through", fontSize: "15px" }}>{product.price} BD</span>
                 <span>{finalPrice!.toFixed(3)} BD</span>
               </>
             ) : `${product.price} BD`}
@@ -218,8 +230,8 @@ function Product() {
           {["female","male","kids"].includes(product.gender) && (
             <span style={{
               display: "inline-block", padding: "4px 12px", borderRadius: "20px",
-              background: "rgba(255,255,255,0.06)", color: "#ccc",
-              border: "1px solid #333", fontSize: "13px",
+              background: "rgba(255,255,255,0.06)", color: "var(--text)",
+              border: "1px solid var(--border-strong)", fontSize: "13px",
               fontWeight: "bold", marginBottom: "16px",
             }}>
               {product.gender === "female" ? " نسائي" : product.gender === "male" ? " رجالي" : "👶 أطفال"}
@@ -229,7 +241,7 @@ function Product() {
           {/* Ring size — free text, only for non-customized rings */}
           {needsRingSize && (
             <div style={{ marginBottom: "16px" }}>
-              <label style={{ display: "block", color: "#aaa", fontSize: "13px", marginBottom: "6px" }}>
+              <label style={{ display: "block", color: "var(--text-dim)", fontSize: "13px", marginBottom: "6px" }}>
                 مقاسك <span style={{ color: "#ef4444" }}>*</span>
               </label>
               <input className="inp" value={ringSize}
@@ -241,7 +253,7 @@ function Product() {
           {/* نوع السلسلة — لازم يختار العميل عشان نحدد السعر */}
           {needsNecklaceType && (
             <div style={{ marginBottom: "16px" }}>
-              <label style={{ display: "block", color: "#aaa", fontSize: "13px", marginBottom: "8px" }}>
+              <label style={{ display: "block", color: "var(--text-dim)", fontSize: "13px", marginBottom: "8px" }}>
                 نوع السلسلة <span style={{ color: "#ef4444" }}>*</span>
               </label>
               <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
@@ -249,9 +261,9 @@ function Product() {
                   <button key={i} onClick={() => setSelectedType(t)} className="btn-3d"
                     style={{
                       padding: "9px 16px", borderRadius: "10px",
-                      border: `2px solid ${selectedType?.name === t.name ? "#D4AF37" : "#333"}`,
-                      background: selectedType?.name === t.name ? "rgba(212,175,55,0.12)" : "transparent",
-                      color: selectedType?.name === t.name ? "#D4AF37" : "#aaa",
+                      border: `2px solid ${selectedType?.name === t.name ? "var(--gold)" : "var(--border-strong)"}`,
+                      background: selectedType?.name === t.name ? "rgba(203,174,130,0.12)" : "transparent",
+                      color: selectedType?.name === t.name ? "var(--gold)" : "var(--text-dim)",
                       cursor: "pointer", fontSize: "13px", fontWeight: "700", fontFamily: "inherit",
                     }}>
                     {t.name} — {t.price} BD
@@ -262,24 +274,24 @@ function Product() {
           )}
 
           {product.description && (
-            <p style={{ color: "#aaa", fontSize: "14px", marginBottom: "20px", lineHeight: "1.7", background: "#0B0F1A", padding: "12px 14px", borderRadius: "10px", border: "1px solid #1e1e1e" }}>
+            <p style={{ color: "var(--text-dim)", fontSize: "14px", marginBottom: "20px", lineHeight: "1.7", background: "var(--bg)", padding: "12px 14px", borderRadius: "10px", border: "1px solid var(--border)" }}>
               {product.description}
             </p>
           )}
           {!product.description && (
-            <p style={{ color: "#555", fontSize: "13px", marginBottom: "20px", lineHeight: "1.6" }}>
-              قطعة أنيقة تضيف لمسة فخمة لإطلالتك ✨
+            <p style={{ color: "var(--text-muted)", fontSize: "13px", marginBottom: "20px", lineHeight: "1.6" }}>
+              قطعة أنيقة تضيف لمسة فخمة لإطلالتك ✦
             </p>
           )}
 
           {/* Customization fields */}
           {customFields.length > 0 && (
-            <div style={{ marginBottom: "20px", background: "rgba(212,175,55,0.05)", border: "1px solid rgba(212,175,55,0.2)", borderRadius: "12px", padding: "14px" }}>
-              <p style={{ color: "#D4AF37", fontSize: "13px", fontWeight: "bold", marginBottom: "10px" }}>🎨 خيارات الصياغة حسب الطلب</p>
+            <div style={{ marginBottom: "20px", background: "rgba(203,174,130,0.05)", border: "1px solid rgba(203,174,130,0.2)", borderRadius: "12px", padding: "14px" }}>
+              <p style={{ color: "var(--gold)", fontSize: "13px", fontWeight: "bold", marginBottom: "10px" }}>🎨 خيارات الصياغة حسب الطلب</p>
               <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
                 {customFields.map((field, i) => (
                   <div key={i}>
-                    <label style={{ display: "block", color: "#aaa", fontSize: "12px", marginBottom: "5px" }}>
+                    <label style={{ display: "block", color: "var(--text-dim)", fontSize: "12px", marginBottom: "5px" }}>
                       {field.label} {field.required && <span style={{ color: "#ef4444" }}>*</span>}
                     </label>
                     <input className="inp" value={customValues[i] || ""}
@@ -288,7 +300,7 @@ function Product() {
                   </div>
                 ))}
               </div>
-              <p style={{ color: "#f59e0b", fontSize: "11px", marginTop: "10px", lineHeight: "1.6" }}>
+              <p style={{ color: "#CBAE82", fontSize: "11px", marginTop: "10px", lineHeight: "1.6" }}>
                 ⏱️ يستغرق تنفيذ الصياغة حسب الطلب من أسبوع إلى أسبوعين، وسنتواصل معك لتأكيد التفاصيل قبل التنفيذ.
               </p>
             </div>
@@ -318,11 +330,11 @@ function Product() {
                 }
 
                 proceedToAddToCart();
-              }} className="btn-3d" style={{ padding: "12px 28px", borderRadius: "12px", border: "none", background: "#D4AF37", color: "#000", fontWeight: "bold", cursor: "pointer", fontSize: "15px" }}>
+              }} className="btn-3d" style={{ padding: "12px 28px", borderRadius: "12px", border: "none", background: "var(--gold-gradient)", color: "#000", fontWeight: "bold", cursor: "pointer", fontSize: "15px" }}>
                 {product.customizable ? "اطلب الصياغة حسب الطلب 🎨" : "أضف للسلة 🛒"}
               </button>
             )}
-            <button onClick={() => navigate("/shop")} className="btn-3d" style={{ padding: "12px 20px", borderRadius: "12px", border: "1px solid #333", background: "transparent", color: "#aaa", cursor: "pointer" }}>
+            <button onClick={() => navigate("/shop")} className="btn-3d" style={{ padding: "12px 20px", borderRadius: "12px", border: "1px solid var(--border-strong)", background: "transparent", color: "var(--text-dim)", cursor: "pointer" }}>
               ← رجوع
             </button>
           </div>
@@ -333,7 +345,7 @@ function Product() {
             const inCart = getCartQty();
             if (!product.customizable && inCart > 0 && available > 0) {
               return (
-                <p style={{ color: "#f59e0b", fontSize: "12px", marginTop: "10px" }}>
+                <p style={{ color: "#CBAE82", fontSize: "12px", marginTop: "10px" }}>
                   🛒 لديك {inCart} في السلة — متبقي {available - inCart} قطعة
                 </p>
               );
@@ -352,21 +364,21 @@ function Product() {
             style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.8)", backdropFilter: "blur(6px)", zIndex: 500 }} />
           <div style={{ position: "fixed", inset: 0, zIndex: 501, overflowY: "auto", padding: "40px 16px" }}>
             <div onClick={e => e.stopPropagation()}
-              style={{ background: "#111", border: "1px solid rgba(212,175,55,0.3)", borderRadius: "18px", padding: "26px 22px", width: "100%", maxWidth: "380px", margin: "0 auto", textAlign: "center", direction: "rtl" }}>
+              style={{ background: "var(--bg-card)", border: "1px solid rgba(203,174,130,0.3)", borderRadius: "18px", padding: "26px 22px", width: "100%", maxWidth: "380px", margin: "0 auto", textAlign: "center", direction: "rtl" }}>
               <div style={{ fontSize: "40px", marginBottom: "10px" }}>🎨</div>
-              <h3 style={{ color: "#D4AF37", fontSize: "17px", marginBottom: "10px" }}>طلب تخصيص خاص</h3>
-              <p style={{ color: "#ccc", fontSize: "13px", lineHeight: "1.8", marginBottom: "18px" }}>
-                هذا المنتج يُصنّع حسب طلبك، ويستغرق التنفيذ من <strong style={{ color: "#D4AF37" }}>أسبوع إلى أسبوعين</strong>.
+              <h3 style={{ color: "var(--gold)", fontSize: "17px", marginBottom: "10px" }}>طلب تخصيص خاص</h3>
+              <p style={{ color: "var(--text)", fontSize: "13px", lineHeight: "1.8", marginBottom: "18px" }}>
+                هذا المنتج يُصنّع حسب طلبك، ويستغرق التنفيذ من <strong style={{ color: "var(--gold)" }}>أسبوع إلى أسبوعين</strong>.
                 سيتواصل معك فريقنا لتأكيد كل التفاصيل قبل البدء بالتنفيذ.
                 <br />هل توافق على المتابعة؟
               </p>
               <div style={{ display: "flex", gap: "10px" }}>
                 <button onClick={() => setShowConfirm(false)} className="btn-3d"
-                  style={{ flex: 1, padding: "12px", background: "transparent", border: "1px solid #333", borderRadius: "10px", color: "#aaa", cursor: "pointer", fontSize: "13px" }}>
+                  style={{ flex: 1, padding: "12px", background: "transparent", border: "1px solid var(--border-strong)", borderRadius: "10px", color: "var(--text-dim)", cursor: "pointer", fontSize: "13px" }}>
                   إلغاء
                 </button>
                 <button onClick={() => { setShowConfirm(false); proceedToAddToCart(); navigate("/checkout"); }} className="btn-3d"
-                  style={{ flex: 1, padding: "12px", background: "#D4AF37", border: "none", borderRadius: "10px", color: "#000", fontWeight: "bold", cursor: "pointer", fontSize: "13px" }}>
+                  style={{ flex: 1, padding: "12px", background: "var(--gold-gradient)", border: "none", borderRadius: "10px", color: "#000", fontWeight: "bold", cursor: "pointer", fontSize: "13px" }}>
                   أوافق، أكمل الطلب ✅
                 </button>
               </div>

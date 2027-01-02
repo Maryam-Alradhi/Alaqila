@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 import { useToast } from "./Toast";
-import { collection, query, where, getDocs, orderBy, limit } from "firebase/firestore";
+import { collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "./firebase";
 import { useEffect } from "react";
 
@@ -30,8 +30,9 @@ export default function Profile() {
   useEffect(() => {
     if (tab !== "balance" || !user) return;
     setTxLoading(true);
-    const q = query(collection(db,"loyaltyTransactions"), where("userId","==",user.uid), orderBy("createdAt","desc"), limit(20));
-    getDocs(q).then(snap => setTransactions(snap.docs.map(d => ({ id:d.id, ...d.data() })))).catch(()=>{}).finally(()=>setTxLoading(false));
+    const q = query(collection(db,"loyaltyTransactions"), where("userId","==",user.uid));
+    getDocs(q).then(snap => setTransactions(snap.docs.map(d => ({ id:d.id, ...d.data() } as any))
+      .sort((a,b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0)).slice(0,20))).catch(()=>{}).finally(()=>setTxLoading(false));
   }, [tab, user]);
 
   const handleSave = async () => {
@@ -55,14 +56,14 @@ export default function Profile() {
 
         {/* Header */}
         <div className="card animate-fadeIn" style={{ textAlign:"center", padding:"28px 20px", marginBottom:"16px" }}>
-          <div style={{ width:"72px", height:"72px", borderRadius:"50%", background:"linear-gradient(135deg,#D4AF37,#a07020)", display:"flex", alignItems:"center", justifyContent:"center", fontSize:"28px", fontWeight:"900", color:"#000", margin:"0 auto 12px", boxShadow:"0 8px 24px rgba(212,175,55,0.35)" }}>
+          <div style={{ width:"72px", height:"72px", borderRadius:"50%", background:"var(--gold-gradient)", display:"flex", alignItems:"center", justifyContent:"center", fontSize:"28px", fontWeight:"900", color:"#000", margin:"0 auto 12px", boxShadow:"0 8px 24px rgba(203,174,130,0.35)" }}>
             {initial}
           </div>
           <h2 style={{ color:"var(--text)", fontSize:"18px", fontWeight:"800", margin:"0 0 4px" }}>{profile?.name || "مستخدم"}</h2>
           <p style={{ color:"var(--text-muted)", fontSize:"13px", margin:"0 0 16px" }}>{user.email}</p>
 
           {/* Balance card */}
-          <div style={{ background:"linear-gradient(135deg,rgba(212,175,55,0.15),rgba(212,175,55,0.05))", border:"1px solid var(--gold-border)", borderRadius:"var(--radius)", padding:"14px 20px", display:"inline-flex", alignItems:"center", gap:"12px", cursor:"pointer" }}
+          <div style={{ background:"linear-gradient(135deg,rgba(203,174,130,0.15),rgba(203,174,130,0.05))", border:"1px solid var(--gold-border)", borderRadius:"var(--radius)", padding:"14px 20px", display:"inline-flex", alignItems:"center", gap:"12px", cursor:"pointer" }}
             onClick={() => setTab("balance")}>
             <div style={{ fontSize:"28px" }}>💰</div>
             <div style={{ textAlign:"right" }}>
@@ -128,7 +129,7 @@ export default function Profile() {
             {/* Balance summary */}
             <div className="card" style={{ padding:"20px", marginBottom:"14px" }}>
               <p className="section-title">💰 رصيدي الحالي</p>
-              <div style={{ display:"flex", alignItems:"center", gap:"16px", padding:"14px", background:"linear-gradient(135deg,rgba(212,175,55,0.1),rgba(212,175,55,0.03))", borderRadius:"var(--radius-sm)", border:"1px solid var(--gold-border)" }}>
+              <div style={{ display:"flex", alignItems:"center", gap:"16px", padding:"14px", background:"linear-gradient(135deg,rgba(203,174,130,0.1),rgba(203,174,130,0.03))", borderRadius:"var(--radius-sm)", border:"1px solid var(--gold-border)" }}>
                 <div style={{ fontSize:"36px" }}>💎</div>
                 <div>
                   <p style={{ color:"var(--gold)", fontSize:"28px", fontWeight:"900", margin:0, lineHeight:1 }}>{balance.toFixed(3)} BD</p>
@@ -136,7 +137,7 @@ export default function Profile() {
                 </div>
               </div>
 
-              <div style={{ background:"rgba(212,175,55,0.06)", borderRadius:"var(--radius-sm)", padding:"12px 14px", marginTop:"12px" }}>
+              <div style={{ background:"rgba(203,174,130,0.06)", borderRadius:"var(--radius-sm)", padding:"12px 14px", marginTop:"12px" }}>
                 <p style={{ color:"var(--gold)", fontSize:"12px", fontWeight:"700", margin:"0 0 4px" }}>💡 كيف تكسب المزيد؟</p>
                 <p style={{ color:"var(--text-muted)", fontSize:"12px", margin:0, lineHeight:1.6 }}>
                   عند إتمام كل طلب، يُضاف لرصيدك نسبة مئوية من قيمة الطلب تلقائياً كمكافأة ولاء.
@@ -154,7 +155,7 @@ export default function Profile() {
                   <div style={{ fontSize:"40px", marginBottom:"10px" }}>🎁</div>
                   <p style={{ color:"var(--text-muted)", fontSize:"13px" }}>لا توجد معاملات بعد — أكمل طلبك الأول لتكسب مكافآت!</p>
                   <button onClick={() => navigate("/shop")} className="btn-gold" style={{ marginTop:"14px", padding:"10px 24px" }}>
-                    تسوق الآن ✨
+                    تسوق الآن ✦
                   </button>
                 </div>
               ) : (
@@ -167,7 +168,7 @@ export default function Profile() {
                           {tx.createdAt?.toDate?.()?.toLocaleDateString("ar-BH") || "—"}
                         </p>
                       </div>
-                      <span style={{ color:"#22c55e", fontWeight:"800", fontSize:"14px" }}>+{Number(tx.amount).toFixed(3)} BD</span>
+                      <span dir="ltr" style={{ color:Number(tx.amount)<0?"#ef4444":"#22c55e", fontWeight:"800", fontSize:"14px" }}>{Number(tx.amount)<0?"":"+"}{Number(tx.amount).toFixed(3)} BD</span>
                     </div>
                   ))}
                 </div>

@@ -6,9 +6,9 @@ import { useToast } from "./Toast";
 const DEFAULT_CATEGORIES = [
   { value: "rings",    label: "خواتم",  icon: "💍" },
   { value: "necklace", label: "سلاسل",  icon: "📿" },
-  { value: "bracelet", label: "أساور",  icon: "✨" },
+  { value: "bracelet", label: "أساور",  icon: "✦" },
   { value: "misbaha",  label: "مسابيح", icon: "📿" },
-  { value: "other",    label: "أخرى",   icon: "✨" },
+  { value: "other",    label: "أخرى",   icon: "✦" },
 ];
 
 export default function StoreSettings() {
@@ -52,6 +52,9 @@ export default function StoreSettings() {
   const f = (k: string, v: any) => setForm(prev => ({ ...prev, [k]: v }));
 
   const handleSave = async () => {
+    if (form.couponEnabled && (!String(form.couponCode).trim() || !(Number(form.couponDiscount) > 0))) {
+      showToast("كود الخصم مفعّل: اكتبي الكود وقيمة أكبر من صفر", "warning"); return;
+    }
     try {
       setSaving(true);
       await setDoc(doc(db, "settings", "store"), { ...form, categories, updatedAt: new Date() });
@@ -161,7 +164,7 @@ export default function StoreSettings() {
               </div>
             </div>
 
-            <div style={{ background:"rgba(212,175,55,0.06)", border:"1px solid var(--gold-border)", borderRadius:"var(--radius-sm)", padding:"12px 14px", marginBottom:"14px" }}>
+            <div style={{ background:"rgba(203,174,130,0.06)", border:"1px solid var(--gold-border)", borderRadius:"var(--radius-sm)", padding:"12px 14px", marginBottom:"14px" }}>
               <p style={{ color:"var(--gold)", fontSize:"13px", margin:"0 0 4px", fontWeight:"700" }}>⚡ كيف يعمل النظام؟</p>
               <p style={{ color:"var(--text-muted)", fontSize:"12px", margin:0, lineHeight:1.6 }}>
                 عند تحديث حالة الطلب إلى "تم التوصيل" أو "تم الاستلام"، يُضاف للعميل رصيد تلقائياً بنسبة معينة من قيمة طلبه. يمكن للعميل استخدام هذا الرصيد كخصم في طلباته القادمة.
@@ -201,7 +204,7 @@ export default function StoreSettings() {
               </div>
             </div>
 
-            <div style={{ background:"rgba(212,175,55,0.06)", border:"1px solid var(--gold-border)", borderRadius:"var(--radius-sm)", padding:"12px 14px", marginBottom:"14px" }}>
+            <div style={{ background:"rgba(203,174,130,0.06)", border:"1px solid var(--gold-border)", borderRadius:"var(--radius-sm)", padding:"12px 14px", marginBottom:"14px" }}>
               <p style={{ color:"var(--text-muted)", fontSize:"12px", margin:0, lineHeight:1.6 }}>
                 كود خصم واحد فعّال بنفس الوقت. العميل يدخله بصفحة السلة، ويُخصم مبلغ ثابت من الإجمالي.
               </p>

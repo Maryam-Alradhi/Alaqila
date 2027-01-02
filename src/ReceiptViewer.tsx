@@ -32,7 +32,7 @@ export default function ReceiptViewer({ orderNumber }: { orderNumber: string }) 
           <div onClick={e => e.stopPropagation()} style={{ maxWidth:"520px", width:"100%", maxHeight:"90vh", overflow:"auto", background:"var(--bg-card)", border:"1px solid var(--gold-border)", borderRadius:"var(--radius)", padding:"16px", direction:"rtl", textAlign:"center" }}>
             <p style={{ color:"var(--gold)", fontWeight:700, fontSize:"13px", margin:"0 0 12px", fontFamily:"monospace" }}><bdi dir="ltr">#{orderNumber}</bdi></p>
             {loading && <p style={{ color:"var(--text-muted)" }}>جاري التحميل...</p>}
-            {error && <p style={{ color:"#f59e0b", fontSize:"13px", lineHeight:1.7 }}>{error}</p>}
+            {error && <p style={{ color:"#CBAE82", fontSize:"13px", lineHeight:1.7 }}>{error}</p>}
             {image && <img src={image} alt="إيصال الدفع" style={{ width:"100%", borderRadius:"8px" }} />}
             <button onClick={() => setOpen(false)} className="btn-ghost" style={{ marginTop:"14px", padding:"8px 24px" }}>إغلاق</button>
           </div>

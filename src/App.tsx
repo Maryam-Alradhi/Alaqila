@@ -24,6 +24,9 @@ import Login from "./Login";
 import { useAuth } from "./AuthContext";
 import { getActiveDiscount, getDiscountedPrice } from "./pricing";
 import { getCoverMedia } from "./media";
+import BottomNav from "./BottomNav";
+import { HeartIcon, CartIcon } from "./Icons";
+import { useWhatsappNumber } from "./useStoreSettings";
 
 // ✅ تحميل كسول: كود لوحة الأدمن والصفحات الثانوية ما ينحمّل إلا لما تنفتح الصفحة — يخفّف أول تحميل للزبونات
 const Checkout = lazy(() => import("./Checkout"));
@@ -38,13 +41,14 @@ const Wishlist = lazy(() => import("./Wishlist"));
 const NotFound = lazy(() => import("./NotFound"));
 const PageFallback = () => (
   <div style={{ minHeight: "60vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
-    <div style={{ width: "36px", height: "36px", border: "3px solid #1a1a2e", borderTop: "3px solid #D4AF37", borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
+    <div style={{ width: "36px", height: "36px", border: "3px solid var(--bg-elevated)", borderTop: "3px solid var(--gold)", borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
   </div>
 );
 
 // ✅ Module-level products cache — survives re-renders, cleared on page reload
 let _productsCache: any[] | null = null;
 let _categoriesCache: any[] | null = null;
+let _productsAt = 0;
 
 const DEFAULT_CATS = [
   { value:"all",      label:"الكل" },
@@ -52,7 +56,7 @@ const DEFAULT_CATS = [
   { value:"necklace", label:"سلاسل" },
   { value:"bracelet", label:"أساور" },
   { value:"misbaha",  label:"مسابيح", icon:"📿" },
-  { value:"other",    label:"أخرى", icon:"✨" },
+  { value:"other",    label:"أخرى", icon:"✦" },
 ];
 
 const CAT_ICONS: Record<string,string> = {
@@ -65,8 +69,8 @@ const CAT_ICONS: Record<string,string> = {
 // ✅ نضمن ظهور "مسابيح" و"أخرى" بتبويبات المتجر حتى لو مستند إعدادات الأقسام بفايرستور ما تحدّث بعد
 const ensureMisbaha = (cats: any[]) => {
   let result = cats.some(c => c.value === "misbaha") ? cats : [...cats, { value:"misbaha", label:"مسابيح", icon:"📿" }];
-  result = result.some(c => c.value === "other") ? result : [...result, { value:"other", label:"أخرى", icon:"✨" }];
-  return result;
+  result = result.some(c => c.value === "other") ? result : [...result, { value:"other", label:"أخرى", icon:"✦" }];
+  return result.map(c => c.icon === "✨" ? { ...c, icon:"✦" } : c);
 };
 
 function App() {
@@ -82,6 +86,7 @@ function App() {
   const { user, profile, isAdmin, loading: authLoading, logout } = useAuth();
   const navigate  = useNavigate();
   const location  = useLocation();
+  const whatsapp  = useWhatsappNumber();
 
   // ✅ التنقّل بين الصفحات بالموقع (SPA) ما يرجّع السكرول لفوق تلقائياً زي الصفحات العادية —
   // نسوّيها يدوياً كل ما يتغيّر المسار، وإلا أي رابط تضغطينه من الفوتر (بالأسفل) يوديك لصفحة
@@ -91,17 +96,18 @@ function App() {
   }, [location.pathname]);
 
   useEffect(() => {
-    // ✅ Skip fetch if already cached
-    if (_productsCache !== null) return;
+    // ✅ نعرض المحفوظ فوراً، ونحدّث من قاعدة البيانات لو مرّت دقيقة ورجعت للمتجر (منتج جديد/كمية تغيّرت)
+    if (_productsCache !== null && (location.pathname !== "/shop" || Date.now() - _productsAt < 60_000)) return;
     getDocs(collection(db, "products"))
       .then(snap => {
         const data = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         _productsCache = data;
+        _productsAt = Date.now();
         setProducts(data);
       })
       .catch(e => console.error(e))
       .finally(() => setProductsLoading(false));
-  }, []);
+  }, [location.pathname]);
 
   // ✅ Load categories from store settings
   useEffect(() => {
@@ -136,10 +142,10 @@ function App() {
   if (isAdminRoute) {
     // ✅ isAdmin يعتمد بس على user.email — ما نحتاج ننتظر البروفايل هنا (لو فشل جلبه لأي سبب، ما نبي الأدمن يعلق على شاشة تحميل للأبد)
     if (authLoading) return (
-      <div style={{ minHeight: "100vh", background: "#0B0F1A", display: "flex", alignItems: "center", justifyContent: "center" }}>
+      <div style={{ minHeight: "100vh", background: "var(--bg)", display: "flex", alignItems: "center", justifyContent: "center" }}>
         <div style={{ textAlign:"center" }}>
-          <div style={{ width:"40px", height:"40px", border:"3px solid #1a1a2e", borderTop:"3px solid #D4AF37", borderRadius:"50%", margin:"0 auto 14px", animation:"spin 0.8s linear infinite" }} />
-          <div style={{ color: "#D4AF37", fontSize: "15px" }}>جاري التحقق...</div>
+          <div style={{ width:"40px", height:"40px", border:"3px solid var(--bg-elevated)", borderTop:"3px solid var(--gold)", borderRadius:"50%", margin:"0 auto 14px", animation:"spin 0.8s linear infinite" }} />
+          <div style={{ color: "var(--gold)", fontSize: "15px" }}>جاري التحقق...</div>
         </div>
       </div>
     );
@@ -150,10 +156,11 @@ function App() {
   const showNavbar = !hideNavOn.includes(location.pathname);
   const showFooter = !hideNavOn.includes(location.pathname);
 
+  const cartCount = cart.reduce((s: number, i: any) => s + (Number(i.quantity) || 0), 0);
   const initial = user ? (profile?.name || user.email || "؟")[0].toUpperCase() : null;
 
   return (
-    <div style={{ background: "var(--bg)", minHeight: "100vh", direction: "rtl" }}>
+    <div className={showNavbar ? "has-bottom-nav" : undefined} style={{ background: "var(--bg)", minHeight: "100vh", direction: "rtl" }}>
 
       {/* ── Navbar ── */}
       {showNavbar && (
@@ -171,20 +178,21 @@ function App() {
             padding: "0 24px", height: "72px",
           }}>
             {/* Brand */}
-            <div onClick={() => navigate("/")} style={{ display: "flex", alignItems: "center", gap: "12px", cursor: "pointer" }}>
-              <img src={logo} alt="logo" style={{ height: "42px", width: "42px", objectFit: "cover", borderRadius: "12px", border: "1.5px solid var(--gold-border)", boxShadow: "0 0 16px rgba(184,150,46,0.18)" }} />
-              <span className="hide-mobile gold-shimmer font-display" style={{ fontSize: "19px", fontWeight: "700", letterSpacing: "0.02em" }}>العقيلة</span>
+            <div onClick={() => navigate("/shop")} style={{ display: "flex", alignItems: "center", gap: "12px", cursor: "pointer" }}>
+              <img src={logo} alt="logo" style={{ height: "42px", width: "42px", objectFit: "cover", borderRadius: "12px", border: "1.5px solid var(--gold-border)", boxShadow: "0 0 16px rgba(203,174,130,0.18)" }} />
+              <span className="gold-shimmer font-display" style={{ fontSize: "19px", fontWeight: "700", letterSpacing: "0.02em" }}>العقيلة</span>
             </div>
 
             {/* Center nav links - desktop */}
             <div className="hide-mobile" style={{ display: "flex", gap: "4px", background: "rgba(255,255,255,0.03)", border: "1px solid var(--border)", borderRadius: "999px", padding: "5px" }}>
               {[
                 ["/shop",  "المتجر"],
+                ["/orders", "طلباتي"],
+                ["/track", "تتبع الطلب"],
                 ["/about", "عن العقيلة"],
-                ["/track", "تتبع طلب"],
               ].map(([path, label]) => (
                 <button key={path} onClick={() => navigate(path)} className="btn-3d"
-                  style={{ padding: "8px 18px", background: location.pathname === path ? "var(--gold-dim)" : "transparent", border: "none", color: location.pathname === path ? "var(--gold)" : "var(--text-muted)", cursor: "pointer", fontSize: "13px", fontWeight: location.pathname === path ? "700" : "500", borderRadius: "999px", transition: "var(--transition)", fontFamily: "inherit" }}
+                  style={{ whiteSpace: "nowrap", padding: "8px 14px", background: location.pathname === path ? "var(--gold-dim)" : "transparent", border: "none", color: location.pathname === path ? "var(--gold)" : "var(--text-muted)", cursor: "pointer", fontSize: "13px", fontWeight: location.pathname === path ? "700" : "500", borderRadius: "999px", transition: "var(--transition)", fontFamily: "inherit" }}
                   onMouseEnter={e => { if (location.pathname !== path) e.currentTarget.style.color = "var(--text)"; }}
                   onMouseLeave={e => { if (location.pathname !== path) e.currentTarget.style.color = "var(--text-muted)"; }}>
                   {label}
@@ -195,14 +203,14 @@ function App() {
             {/* Right side */}
             <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
               {/* Search - desktop */}
-              <div className="hide-mobile" style={{ position: "relative" }}>
+              <div className="hide-mobile hide-mid" style={{ position: "relative" }}>
                 <span style={{ position: "absolute", top: "50%", right: "14px", transform: "translateY(-50%)", color: "var(--text-muted)", fontSize: "13px" }}>🔍</span>
                 <input
                   placeholder="ابحث..."
                   value={search}
                   onChange={e => setSearch(e.target.value)}
                   style={{ padding: "9px 38px 9px 14px", background: "rgba(255,255,255,0.04)", border: "1px solid var(--border)", borderRadius: "999px", color: "var(--text)", fontSize: "13px", width: "170px", outline: "none", fontFamily: "inherit", transition: "var(--transition)", boxShadow: "inset 0 2px 5px rgba(0,0,0,0.3)" }}
-                  onFocus={e => { e.target.style.borderColor = "var(--gold-border)"; e.target.style.background = "rgba(184,150,46,0.05)"; e.target.style.width = "210px"; }}
+                  onFocus={e => { e.target.style.borderColor = "var(--gold-border)"; e.target.style.background = "rgba(203,174,130,0.05)"; e.target.style.width = "210px"; }}
                   onBlur={e  => { e.target.style.borderColor = "var(--border)"; e.target.style.background = "rgba(255,255,255,0.04)"; e.target.style.width = "170px"; }}
                 />
               </div>
@@ -214,22 +222,22 @@ function App() {
                   style={{ display: "flex", alignItems: "center", gap: "8px", padding: "6px 12px", background: dropdown ? "var(--gold-dim)" : "rgba(255,255,255,0.05)", border: "1px solid var(--border)", borderRadius: "10px", cursor: "pointer", transition: "var(--transition)" }}
                   onMouseEnter={e => e.currentTarget.style.borderColor = "var(--gold-border)"}
                   onMouseLeave={e => !dropdown && (e.currentTarget.style.borderColor = "var(--border)")}>
-                  <div style={{ width: "28px", height: "28px", borderRadius: "50%", background: "linear-gradient(135deg,#D4AF37,#a07020)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "13px", fontWeight: "900", color: "#000", flexShrink: 0 }}>
+                  <div style={{ width: "28px", height: "28px", borderRadius: "50%", background: "var(--gold-gradient)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "13px", fontWeight: "900", color: "#000", flexShrink: 0 }}>
                     {initial}
                   </div>
                   <span className="hide-mobile" style={{ color: "var(--text)", fontSize: "13px", maxWidth: "80px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {profile?.name || user.email?.split("@")[0]}
                   </span>
                   {profile && profile.balance > 0 && (
-                    <span style={{ background: "var(--gold-dim)", color: "var(--gold)", fontSize: "10px", fontWeight: "700", padding: "2px 6px", borderRadius: "99px", border: "1px solid var(--gold-border)" }}>
-                      {profile.balance.toFixed(2)} BD
+                    <span style={{ whiteSpace: "nowrap", background: "var(--gold-dim)", color: "var(--gold)", fontSize: "10px", fontWeight: "700", padding: "2px 6px", borderRadius: "99px", border: "1px solid var(--gold-border)" }}>
+                      {profile.balance.toFixed(3)} BD
                     </span>
                   )}
                   <span style={{ color: "var(--text-muted)", fontSize: "10px" }}>▾</span>
                 </button>
 
                 {dropdown && (
-                  <div className="animate-slideDown" style={{ position: "absolute", top: "calc(100% + 8px)", left: 0, background: "#0d1120", border: "1px solid var(--border)", borderRadius: "var(--radius)", padding: "6px", minWidth: "180px", boxShadow: "0 16px 40px rgba(0,0,0,0.6)", zIndex: 200 }}>
+                  <div className="animate-slideDown" style={{ position: "absolute", top: "calc(100% + 8px)", left: 0, background: "var(--bg-elevated)", border: "1px solid var(--border)", borderRadius: "var(--radius)", padding: "6px", minWidth: "180px", boxShadow: "0 16px 40px rgba(0,0,0,0.6)", zIndex: 200 }}>
                     <div style={{ padding: "10px 12px", borderBottom: "1px solid var(--border)", marginBottom: "6px" }}>
                       <p style={{ color: "var(--text)", fontSize: "13px", fontWeight: "700", margin: 0 }}>{profile?.name || "مستخدم"}</p>
                       <p style={{ color: "var(--text-muted)", fontSize: "11px", margin: "2px 0 0" }}>{user.email}</p>
@@ -261,31 +269,24 @@ function App() {
               </div>
             ) : (
               <button onClick={() => navigate("/login")} className="btn-3d"
-                style={{ padding: "8px 18px", background: "linear-gradient(135deg,#D4AF37,#b8942a)", color: "#000", border: "none", borderRadius: "10px", fontWeight: "700", cursor: "pointer", fontSize: "13px", fontFamily: "inherit" }}>
+                style={{ padding: "8px 18px", background: "var(--gold-gradient)", color: "#000", border: "none", borderRadius: "10px", fontWeight: "700", cursor: "pointer", fontSize: "13px", fontFamily: "inherit" }}>
                 دخول / تسجيل
               </button>
             )}
 
             {/* Wishlist */}
             <button onClick={() => navigate("/wishlist")} className="btn-3d"
-              style={{ position: "relative", width: "40px", height: "40px", background: "rgba(255,255,255,0.05)", border: "1px solid var(--border)", borderRadius: "10px", cursor: "pointer", fontSize: "18px", display: "flex", alignItems: "center", justifyContent: "center" }}>
-              💛
-              {wishlist.length > 0 && (
-                <span style={{ position: "absolute", top: "-4px", left: "-4px", background: "var(--gold)", color: "#000", borderRadius: "50%", width: "16px", height: "16px", fontSize: "9px", fontWeight: "900", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                  {wishlist.length}
-                </span>
-              )}
+              aria-label="المفضلة"
+              style={{ position: "relative", width: "40px", height: "40px", background: "rgba(255,255,255,0.05)", border: "1px solid var(--border)", borderRadius: "10px", cursor: "pointer", color: "var(--gold)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <HeartIcon size={20} />
+              {wishlist.length > 0 && <span className="count-badge">{wishlist.length}</span>}
             </button>
 
             {/* Cart */}
-            <button onClick={() => navigate("/cart")} className="btn-3d"
-              style={{ position: "relative", width: "40px", height: "40px", background: "rgba(255,255,255,0.05)", border: "1px solid var(--border)", borderRadius: "10px", cursor: "pointer", fontSize: "18px", display: "flex", alignItems: "center", justifyContent: "center" }}>
-              🛒
-              {cart.length > 0 && (
-                <span style={{ position: "absolute", top: "-4px", left: "-4px", background: "var(--gold)", color: "#000", borderRadius: "50%", width: "16px", height: "16px", fontSize: "9px", fontWeight: "900", display: "flex", alignItems: "center", justifyContent: "center", animation: "notifyPop 0.3s ease" }}>
-                  {cart.length}
-                </span>
-              )}
+            <button onClick={() => navigate("/cart")} className="btn-3d" aria-label="السلة"
+              style={{ position: "relative", width: "40px", height: "40px", background: "rgba(255,255,255,0.05)", border: "1px solid var(--border)", borderRadius: "10px", cursor: "pointer", color: "var(--gold)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <CartIcon size={20} />
+              {cart.length > 0 && <span className="count-badge">{cartCount}</span>}
             </button>
             </div>
           </div>
@@ -305,7 +306,7 @@ function App() {
             <div className="shine-sweep" style={{ position: "relative", width: "100%", minHeight: "300px", overflow: "hidden" }}>
               <video src={shopHeroVideo} autoPlay loop muted playsInline
                 style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
-              <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(6,6,6,0.55) 0%, rgba(6,6,6,0.3) 45%, rgba(6,6,6,0.8) 100%)" }} />
+              <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(6,6,6,0.72) 0%, rgba(6,6,6,0.55) 45%, rgba(10,10,10,0.94) 100%)" }} />
               <div style={{ position: "absolute", inset: 0, background: "rgba(255,255,255,0.06)", mixBlendMode: "overlay" }} />
 
               <div style={{
@@ -319,23 +320,24 @@ function App() {
                 <p style={{ color: "rgba(237,232,223,0.85)", fontSize: "14px", margin: 0 }}>
                   جودة عالية .. تصاميم راقية .. تفصيل حسب طلبك
                 </p>
-                <div style={{ display: "flex", gap: "10px", marginTop: "6px", flexWrap: "wrap", justifyContent: "center" }}>
+                <p style={{ color: "var(--text-dim)", fontSize: "12px", margin: "6px 0 0" }}>ما تعرفين مقاس خاتمك؟ قيسيه بالتطبيق:</p>
+                <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", justifyContent: "center" }}>
                   {[["https://apps.apple.com/bh/app/ring-sizer-by-jason-withers/id795721582","App Store",appleIcon],["https://play.google.com/store/apps/details?id=ru.cherrydesign.ringsizer","Google Play",androidIcon]].map(([url,label,icon])=>(
                     <a key={label} href={url} target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>
-                      <div className="btn-3d" style={{ display:"flex", alignItems:"center", gap:"6px", background: "rgba(0,0,0,0.55)", border: "1px solid #333", borderRadius: "10px", padding: "9px 18px", cursor: "pointer", color: "white", fontSize: "12px", fontWeight: "700" }}>
+                      <div className="btn-3d" style={{ display:"flex", alignItems:"center", gap:"6px", background: "rgba(0,0,0,0.55)", border: "1px solid var(--border-strong)", borderRadius: "10px", padding: "9px 18px", cursor: "pointer", color: "white", fontSize: "12px", fontWeight: "700" }}>
                         <img src={icon} alt="" style={{ width:"14px", height:"14px", objectFit:"contain", filter:"invert(1)" }} />{label}
                       </div>
                     </a>
                   ))}
                 </div>
 
-                <div style={{ display: "flex", gap: "26px", marginTop: "18px", flexWrap: "wrap", justifyContent: "center" }}>
-                  {[[qualityIcon,"جودة مضمونة",0],[uniqueDesignsIcon,"تصاميم فريدة",0.4],[fastDeliveryIcon,"شحن سريع وآمن",0.8]].map(([icon,label,delay]) => (
-                    <div key={label as string} style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                      <div className="icon-badge-3d" style={{ width: "38px", height: "38px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "16px", flexShrink: 0, animationDelay: `${delay}s` }}>
-                        <img src={icon as string} alt="" style={{ width: "16px", height: "16px", objectFit: "contain" }} />
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 150px))", gap: "10px", marginTop: "18px", width: "100%", justifyContent: "center" }}>
+                  {[[qualityIcon,"جودة مضمونة",0],[uniqueDesignsIcon,"تصاميم فريدة",0.4],[fastDeliveryIcon,"توصيل سريع وآمن",0.8]].map(([icon,label,delay]) => (
+                    <div key={label as string} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "8px" }}>
+                      <div className="icon-badge-3d" style={{ width: "40px", height: "40px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, animationDelay: `${delay}s` }}>
+                        <img src={icon as string} alt="" style={{ width: "17px", height: "17px", objectFit: "contain" }} />
                       </div>
-                      <span style={{ color: "rgba(237,232,223,0.85)", fontSize: "13px", fontWeight: "600" }}>{label}</span>
+                      <span style={{ color: "var(--text)", fontSize: "12px", fontWeight: "600", textAlign: "center", lineHeight: 1.4 }}>{label}</span>
                     </div>
                   ))}
                 </div>
@@ -407,8 +409,8 @@ function App() {
                       </button>
                       {soldOut && <div className="badge-overlay badge-red">Sold Out</div>}
                       {lowStock && !soldOut && <div className="badge-overlay badge-amber">⚠️ باقي {stockNum}</div>}
-                      {product.isNew && <div className="badge-overlay badge-green badge-right" style={{ top: "40px" }}>جديد ✨</div>}
-                      {product.customizable && <div className="badge-overlay" style={{ top: "auto", bottom: "8px", right: "8px", left: "auto", background: "rgba(184,150,46,0.92)", color: "#000" }}>🎨 صياغة حسب الطلب</div>}
+                      {product.isNew && <div className="badge-overlay badge-green badge-right" style={{ top: "40px" }}>جديد ✦</div>}
+                      {product.customizable && <div className="badge-overlay" style={{ top: "auto", bottom: "8px", right: "8px", left: "auto", background: "rgba(203,174,130,0.92)", color: "#000" }}>🎨 صياغة حسب الطلب</div>}
                       {["female","male","kids"].includes(product.gender) && (
                         <div className="badge-overlay" style={{ top: "auto", bottom: "8px", left: "8px", right: "auto", background: "rgba(0,0,0,0.7)", color: "white" }}>
                           {product.gender === "female" ? " نسائي" : product.gender === "male" ? " رجالي" : "👶 أطفال"}
@@ -431,7 +433,7 @@ function App() {
                         ) : getActiveDiscount(product) > 0 ? (
                           <>
                             <span style={{ color: "#ef4444", fontSize: "11px", fontWeight: "800", marginLeft: "6px" }}>-{getActiveDiscount(product)}%</span>
-                            <span style={{ color: "#888", textDecoration: "line-through", fontSize: "11px", marginLeft: "4px" }}>{product.price} BD</span>
+                            <span style={{ color: "var(--text-muted)", textDecoration: "line-through", fontSize: "11px", marginLeft: "4px" }}>{product.price} BD</span>
                             <span>{getDiscountedPrice(product).toFixed(3)} BD</span>
                           </>
                         ) : `${product.price} BD`}
@@ -461,14 +463,15 @@ function App() {
       </Suspense>
 
       {showFooter && <Footer />}
+      {showNavbar && <BottomNav cartCount={cartCount} loggedIn={!!user} />}
 
-      {/* WhatsApp FAB */}
-      <a href={`https://wa.me/${import.meta.env.VITE_WHATSAPP_NUMBER}`} target="_blank" rel="noreferrer"
+      {/* WhatsApp FAB — ما يطلع بالسلة والدفع عشان ما يغطي الأزرار */}
+      {!["/cart", "/checkout"].includes(location.pathname) && <a href={`https://wa.me/${whatsapp}`} target="_blank" rel="noreferrer" aria-label="واتساب" className={showNavbar ? "fab-whatsapp" : undefined}
         style={{ position: "fixed", bottom: "24px", left: "24px", background: "#25D366", width: "52px", height: "52px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "24px", boxShadow: "0 4px 20px rgba(37,211,102,0.45)", textDecoration: "none", zIndex: 200, transition: "var(--transition)" }}
         onMouseEnter={e => (e.currentTarget as HTMLAnchorElement).style.transform = "scale(1.1)"}
         onMouseLeave={e => (e.currentTarget as HTMLAnchorElement).style.transform = "scale(1)"}>
         <img src={whatsappIcon} alt="" style={{ width: "24px", height: "24px", objectFit: "contain", filter: "invert(1)" }} />
-      </a>
+      </a>}
     </div>
   );
 }

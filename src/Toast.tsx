@@ -30,7 +30,7 @@ const colors: Record<ToastType, string> = {
   success: "#22c55e",
   error: "#ef4444",
   info: "#3b82f6",
-  warning: "#f59e0b",
+  warning: "#CBAE82",
 };
 
 let toastSeq = 0;
@@ -41,7 +41,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const showToast = useCallback((message: string, type: ToastType = "info") => {
     // عدّاد تصاعدي بدل Date.now() — إشعاران بنفس الملّي ثانية كانوا يأخذون نفس المفتاح ويسببون تحذير React
     const id = ++toastSeq;
-    setToasts((prev) => [...prev, { id, message, type }]);
+    // نفس الرسالة ما تتكدس فوق بعض، وأقصى شي 3 على الشاشة
+    setToasts((prev) => [...prev.filter((t) => t.message !== message).slice(-2), { id, message, type }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 3500);
@@ -69,7 +70,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={toast.id}
             style={{
-              background: "#1a1a2e",
+              background: "var(--bg-elevated)",
               border: `1px solid ${colors[toast.type]}`,
               borderLeft: `4px solid ${colors[toast.type]}`,
               borderRadius: "12px",
