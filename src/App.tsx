@@ -70,7 +70,7 @@ const CAT_ICONS: Record<string,string> = {
 const ensureMisbaha = (cats: any[]) => {
   let result = cats.some(c => c.value === "misbaha") ? cats : [...cats, { value:"misbaha", label:"مسابيح", icon:"📿" }];
   result = result.some(c => c.value === "other") ? result : [...result, { value:"other", label:"أخرى", icon:"✦" }];
-  return result.map(c => c.icon === "✨" ? { ...c, icon:"✦" } : c);
+  return result.map(c => ["✨","🌟","⭐"].includes(c.icon) ? { ...c, icon:"✦" } : c);
 };
 
 function App() {
@@ -269,7 +269,7 @@ function App() {
               </div>
             ) : (
               <button onClick={() => navigate("/login")} className="btn-3d"
-                style={{ padding: "8px 18px", background: "var(--gold-gradient)", color: "#000", border: "none", borderRadius: "10px", fontWeight: "700", cursor: "pointer", fontSize: "13px", fontFamily: "inherit" }}>
+                style={{ whiteSpace: "nowrap",  padding: "8px 18px", background: "var(--gold-gradient)", color: "#000", border: "none", borderRadius: "10px", fontWeight: "700", cursor: "pointer", fontSize: "13px", fontFamily: "inherit" }}>
                 دخول / تسجيل
               </button>
             )}
